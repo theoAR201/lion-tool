@@ -139,7 +139,7 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
     else DevicePanel(device)
     if (section.title == "Device manager") EmptyState("No devices found",
         "Device detection is not built yet, so a connected phone will not appear here.")
-    if (stages(section.title).isNotEmpty()) Stages(stages(section.title))
+    if (live == null && stages(section.title).isNotEmpty()) Stages(stages(section.title))
     val name = section.tabs[tab].title
     if (name == "Reboot") {
         items.filterIsInstance<Item.Action>().forEach { a ->
@@ -188,6 +188,7 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
         "Erase partition", "Uninstall package", "Set active slot", "Send command",
         "Create logical partition", "Resize logical partition" -> fields.filterIsInstance<Item.Input>().all { has(it) }
         "Delete logical partition" -> has(fields.first())
+        "Unlock bootloader", "Lock bootloader" -> true
         else -> fields.isEmpty() || fields.any { has(it) }
     }
     val safe = actions.filter { !it.destructive }
@@ -213,7 +214,7 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
             val field = items.filterIsInstance<Item.Input>().first()
             device.history.distinct().take(5).forEach { c -> TextButton({ vm.values[key(field)] = c }) { Text(c) } }
         }
-        if (device.output.isNotBlank()) Panel("Output") {
+        if (device.connected && device.output.isNotBlank()) Panel("Output") {
             androidx.compose.foundation.text.selection.SelectionContainer {
                 Text(device.output.take(20_000), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             }
@@ -222,33 +223,63 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
     }
 }
 
+/** One compact row once a device is ready, so the tools get the screen. */
+@Composable
+private fun ConnectedCard(d: DeviceViewModel) = Panel {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(d.info["Model"] ?: d.info["Product"] ?: "Device", style = MaterialTheme.typography.titleMedium)
+            Text("Connected: " + d.selected.orEmpty(), style = MaterialTheme.typography.bodySmall)
+        }
+        TextButton({ d.picking = true }, enabled = !d.busy) { Text("Change") }
+    }
+    if (d.tool == "adb" && d.selected !in d.wirelessTargets) TextButton(
+        { d.request("Enable TCP port 5555", true, emptyMap(), emptyMap()) }, enabled = !d.busy
+    ) { Text("Enable wireless on port 5555") }
+    if (d.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (d.busy && d.cancellable) TextButton({ d.cancel() }) { Text("Cancel") }
+}
+
+/** Hidden until asked for. Pairing is a one-time step, so Connect is the default. */
+@Composable
+private fun Wireless(d: DeviceViewModel) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var pairing by rememberSaveable { mutableStateOf(false) }
+    var address by rememberSaveable { mutableStateOf("") }
+    var pairAddress by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    TextButton({ open = !open }) { Text(if (open) "Hide wireless" else "Connect over Wi-Fi") }
+    if (!open) return
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        FilterChip(!pairing, { pairing = false }, { Text("Connect") })
+        FilterChip(pairing, { pairing = true }, { Text("Pair new device") })
+    }
+    Text(if (pairing) "On the target: Wireless debugging, Pair device with pairing code. Keep that dialog open."
+        else "Use the IP:port on the target's main Wireless debugging screen.", style = MaterialTheme.typography.bodySmall)
+    if (pairing) {
+        OutlinedTextField(pairAddress, { pairAddress = it }, Modifier.fillMaxWidth(), label = { Text("Pairing IP:port") }, singleLine = true)
+        OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), label = { Text("6-digit code") }, singleLine = true)
+        Button({ d.pair(pairAddress, code) { code = ""; address = pairAddress.substringBeforeLast(':') + ":"; pairing = false } },
+            enabled = !d.busy && pairAddress.isNotBlank() && code.isNotBlank()) { Text("Pair") }
+    } else {
+        OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("IP:port") }, singleLine = true)
+        Button({ d.connect(address) }, enabled = !d.busy && address.isNotBlank()) { Text("Connect") }
+    }
+}
+
 @Composable
 private fun DevicePanel(d: DeviceViewModel) {
-    Panel("Devices") {
-        if (d.tool == "adb") {
-            var pairAddress by remember { mutableStateOf("") }
-            var code by remember { mutableStateOf("") }
-            var address by remember { mutableStateOf("") }
-            Text("Wireless: 1. Pair (first time only)", style = MaterialTheme.typography.titleSmall)
-            Text("On the target, open Wireless debugging, then Pair device with pairing code. Keep that dialog open.",
-                style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(pairAddress, { pairAddress = it }, Modifier.fillMaxWidth(), label = { Text("Pairing IP:port") }, singleLine = true)
-            OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), label = { Text("6-digit pairing code") }, singleLine = true)
-            TextButton({ d.pair(pairAddress, code) { code = "" } },
-                enabled = !d.busy && pairAddress.isNotBlank() && code.isNotBlank()) { Text("Pair") }
-            Text("2. Connect", style = MaterialTheme.typography.titleSmall)
-            Text("Use the IP:port on the main Wireless debugging screen. Its port differs from the pairing port.",
-                style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("Connection IP:port") }, singleLine = true)
-            TextButton({ d.connect(address) }, enabled = !d.busy && address.isNotBlank()) { Text("Connect") }
-        }
-        if (d.devices.isEmpty()) Text("No device listed. Connect over OTG, then refresh.")
+    if (d.connected && !d.picking) ConnectedCard(d) else Panel("Connect a device") {
         d.devices.forEach { FilterChip(d.selected == it.serial, { d.select(it.serial) }, { Text(it.serial + ", " + it.state) }, enabled = !d.busy) }
-        if (d.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (d.devices.isEmpty()) Text("Plug in over USB OTG, then tap Refresh.", style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             Button({ d.refresh() }, enabled = !d.busy) { Text("Refresh") }
             if (d.busy && d.cancellable) TextButton({ d.cancel() }) { Text("Cancel") }
+            if (d.connected) TextButton({ d.picking = false }) { Text("Done") }
         }
+        if (d.tool == "adb") Wireless(d)
+        if (d.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (d.output.isNotBlank()) Text(d.output.take(500), style = MaterialTheme.typography.bodySmall)
     }
     d.pending?.let { p ->
         AlertDialog({ d.pending = null },

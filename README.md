@@ -4,7 +4,7 @@ An Android device servicing workstation with **ADB and Fastboot, no root needed*
 ## ADB and Fastboot
 - No root: USB OTG through Android's USB permission, and wireless ADB by pairing code and IP:port.
 - ADB: device info, shell command, install, list and uninstall apps, push and pull files, logcat dump, reboot.
-- ADB, new: OTA sideload, screenshot, TCP port 5555, reboot to fastbootd or sideload.
+- ADB, new: OTA sideload, TCP port 5555, reboot to fastbootd or sideload.
 - Fastboot: device info, flash and erase partitions, boot an image once, reboot, lock and unlock the bootloader.
 - Fastboot, new: command console (`getvar`, `oem`, `flashing`), read all variables, set active slot, continue boot, logical partitions.
 

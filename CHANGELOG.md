@@ -1,7 +1,7 @@
 # Changelog
 ## Unreleased
 ### Added
-- ADB sideload, screenshot, TCP mode, reboot to fastbootd and sideload.
+- ADB sideload, TCP mode, reboot to fastbootd and sideload.
 - Fastboot command console, read all variables, set active slot, continue boot, logical partitions.
 - ADB over USB and Wi-Fi, and Fastboot over USB, without root: device info, commands, confirmations, output.
 - Serial re-check before USB commands, cancel for read operations, attach and detach handling.
@@ -13,6 +13,8 @@
 - Clear button on file selectors, dashboard button to Device manager, "View all" on recent activity.
 
 ### Changed
+- ADB and Fastboot: the device picker collapses to one card when connected; wireless options are hidden until needed.
+- Merged the Fastboot slot and lock tabs; moved TCP mode to the connected card.
 - Wireless ADB has separate pair and connect steps.
 - ADB and Fastboot are no longer labelled as previews; other protocols still are.
 - Redesigned dashboard, tool screens, drawer, theme and large-screen layout.

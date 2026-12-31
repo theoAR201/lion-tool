@@ -37,7 +37,6 @@ fun adbArgs(action: String, input: (String) -> String, pullDir: String): List<St
     "Reboot fastbootd" -> listOf("reboot", "fastboot")
     "Reboot sideload" -> listOf("reboot", "sideload")
     "Sideload package" -> listOf("sideload", text(input("OTA package"), "OTA package"))
-    "Take screenshot" -> listOf("screenshot", pullDir)
     "Enable TCP port 5555" -> listOf("tcpip", "5555")
     else -> throw IllegalArgumentException("$action is not supported")
 }

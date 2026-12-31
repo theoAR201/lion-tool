@@ -26,18 +26,23 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
         output = "Pairing..."
         usb.pair(address.trim(), code.trim())
         onPaired()
-        output = "Paired. Now enter the address from the main Wireless debugging screen and tap Connect."
+        output = "Paired. Add the port from the main Wireless debugging screen, then tap Connect."
     }
     fun connect(address: String) = launch(true) {
         output = "Connecting..."
         usb.connectWireless(address.trim())
         devices = usb.devices("adb")
         selected = address.trim()
+        picking = false
         info = emptyMap()
         loadInfo()
         output = "Connected."
     }
+    val wirelessTargets get() = usb.wireless
     var tool by mutableStateOf("")
+    /** True while the user has reopened the device picker. */
+    var picking by mutableStateOf(false)
+    val connected get() = devices.any { it.serial == selected && it.state != "permission needed" }
     var devices by mutableStateOf(emptyList<Device>()); private set
     var selected by mutableStateOf<String?>(null); private set
     var info by mutableStateOf(emptyMap<String, String>()); private set
@@ -73,7 +78,7 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
         loadInfo()
     }
 
-    fun select(serial: String) = launch(true) { selected = serial; info = emptyMap(); loadInfo() }
+    fun select(serial: String) = launch(true) { picking = false; selected = serial; info = emptyMap(); loadInfo() }
 
     private suspend fun loadInfo() {
         val d = devices.firstOrNull { it.serial == selected } ?: return

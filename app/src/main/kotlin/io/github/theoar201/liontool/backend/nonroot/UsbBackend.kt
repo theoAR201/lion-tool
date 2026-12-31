@@ -187,17 +187,6 @@ class UsbBackend(private val context: Context) {
                     if (done >= 100f) Result(0, "Package sent. Check the device screen for the install result.", "")
                     else Result(1, "", "Transfer ended at ${done.toInt()}%. Check the device screen.")
                 }
-                "screenshot" -> {
-                    val remote = "/data/local/tmp/liontool.png"
-                    val shot = shell("screencap -p $remote")
-                    if (!shot.ok) shot else {
-                        val target = File(args[1], "screenshot-${System.currentTimeMillis()}.png")
-                        try { target.outputStream().use { c.sync.pull(remote, it) } }
-                        catch (e: Throwable) { target.delete(); throw e }
-                        finally { runCatching { c.shell("rm $remote") } }
-                        Result(0, "Saved to ${target.path}", "")
-                    }
-                }
                 "tcpip" -> c.tcpip(args[1].toInt()).let {
                     Result(if (it.startsWith("Error") || it.startsWith("Timeout")) 1 else 0, it, "")
                 }
