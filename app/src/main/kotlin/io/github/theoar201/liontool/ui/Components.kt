@@ -55,7 +55,7 @@ fun StatusChip(text: String) = Surface(shape = CircleShape, color = MaterialThem
     }
 }
 
-/** The connection sequence a protocol goes through. All stages are idle in this preview. */
+/** The connection sequence a protocol goes through. All stages are shown idle. */
 @Composable
 fun Stages(steps: List<String>) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
     steps.forEachIndexed { i, step ->
@@ -114,14 +114,14 @@ fun Console(prompt: String) = Surface(Modifier.fillMaxWidth().heightIn(min = 180
 
 /** A reboot target: where the device goes, shown as one tappable row. */
 @Composable
-fun Destination(title: String, detail: String, onClick: () -> Unit) = Surface(onClick, Modifier.fillMaxWidth(),
+fun Destination(title: String, detail: String, preview: Boolean, onClick: () -> Unit) = Surface(onClick, Modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
     Row(Modifier.heightIn(min = 72.dp).padding(Space.m), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(detail, style = MaterialTheme.typography.bodySmall)
         }
-        Text("Preview", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        if (preview) Text("Preview", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
     }
 }
 

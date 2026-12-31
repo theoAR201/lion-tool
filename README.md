@@ -1,5 +1,5 @@
 # Lion Tool
-An Android device servicing workstation with **ADB and Fastboot, with or without root** (ARM64 build, not yet tested on hardware). Other protocols are UI previews.
+An Android device servicing workstation with **ADB and Fastboot, with or without root** (ARM64 build, not yet tested on hardware). MediaTek, Qualcomm EDL, Samsung and Unisoc screens are still UI previews.
 
 ## ADB and Fastboot
 - **Standard (default, no root):** USB OTG through Android's USB permission, and wireless ADB by pairing code and IP:port.
@@ -10,7 +10,7 @@ To use: connect the target, open ADB or Fastboot, tap Refresh, select the device
 ## Screens
 Dashboard, Device manager, ADB, Fastboot, MediaTek, Qualcomm EDL, Samsung, Unisoc, Operations, Settings.
 
-Previews are logged in Operations. Destructive ones ask for confirmation by default.
+Preview actions on the other protocol screens are logged in Operations. Destructive previews ask for confirmation by default.
 
 ## Stack and build
 Kotlin 2.4.10, Jetpack Compose, Material 3. With JDK 17, Android SDK 35 and Gradle 8.9: `gradle :app:testDebugUnitTest :app:assembleDebug`. GitHub Actions runs both.

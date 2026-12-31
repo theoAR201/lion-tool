@@ -149,7 +149,7 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
                 "Reboot bootloader" -> "Enter bootloader mode"
                 else -> "Userspace fastboot for logical partitions"
             }
-            Destination(a.label, detail) { act(a) }
+            Destination(a.label, detail, preview = live == null) { act(a) }
         }
         return
     }
@@ -256,7 +256,7 @@ private fun Dashboard(vm: LionViewModel) {
         StatusChip("Disconnected")
         Text("No device connected", style = MaterialTheme.typography.headlineSmall)
         ReadoutGrid(listOf("Model" to "Not available", "Mode" to "Not available",
-            "Root access" to "Not checked", "App" to "UI preview 0.1.0"))
+            "Root access" to "Not checked", "App" to "0.1.0"))
         Button({ vm.section = 1 }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
             shape = MaterialTheme.shapes.small) { Text("Open device manager") }
     }

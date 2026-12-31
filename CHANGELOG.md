@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+### Changed
+- ADB and Fastboot are no longer labelled as previews; other protocols still are.
 ### Backend
 - Real ADB and Fastboot through bundled SDK tools (root required); device list, info, commands, confirmations, output.
 - Added Fastboot lock state tab and reboot targets; removed Fastboot "Read partition".
