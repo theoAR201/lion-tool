@@ -221,7 +221,18 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
 
 @Composable
 private fun DevicePanel(d: DeviceViewModel) {
-    Panel("Devices (root)") {
+    Panel(if (d.root) "Devices (root)" else "Devices (no root)") {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            FilterChip(!d.root, { d.useRoot(false) }, { Text("Standard") }, enabled = !d.busy)
+            FilterChip(d.root, { d.useRoot(true) }, { Text("Root") }, enabled = !d.busy)
+        }
+        if (!d.root && d.tool == "adb") {
+            var address by remember { mutableStateOf("") }
+            var code by remember { mutableStateOf("") }
+            OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("Wireless IP:port") }, singleLine = true)
+            OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), label = { Text("Pairing code (only to pair)") }, singleLine = true)
+            TextButton({ d.wireless(address, code) }, enabled = !d.busy && address.isNotBlank()) { Text(if (code.isBlank()) "Connect" else "Pair") }
+        }
         if (d.devices.isEmpty()) Text("No device listed. Connect over OTG, then refresh.")
         d.devices.forEach { FilterChip(d.selected == it.serial, { d.select(it.serial) }, { Text(it.serial + ", " + it.state) }, enabled = !d.busy) }
         if (d.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -233,7 +244,7 @@ private fun DevicePanel(d: DeviceViewModel) {
     d.pending?.let { p ->
         AlertDialog({ d.pending = null },
             title = { Text(p.action + "?") },
-            text = { Text("Device: ${p.serial}\nCommand: ${p.tool} ${p.summary}\n\nThis can erase data or stop the device from booting.") },
+            text = { Text("Device: ${p.label}\nCommand: ${p.tool} ${p.summary}\n\nThis can erase data or stop the device from booting.") },
             confirmButton = { TextButton({ d.confirm() }) { Text(p.action) } },
             dismissButton = { TextButton({ d.pending = null }) { Text("Cancel") } })
     }

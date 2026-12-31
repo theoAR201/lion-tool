@@ -25,3 +25,11 @@
 - Modified: build.gradle.kts, build.yml, Catalog.kt, Components.kt, LionApp.kt, docs.
 - Decision: root mode, because rootless USB needs native descriptor passing.
 - Tests: JVM unit tests in CI (result in the Actions run). Hardware testing: none.
+
+## 2027-01-01: Non-root ADB and Fastboot (feat/nonroot-usb)
+- Decision: Android USB Host with adb-kt and fastboot-kt, replacing the earlier view that rootless USB needs native descriptor passing.
+- Sources vendored (commits in `third_party/*/COMMIT`); Dioxamine supplies the two USB transports, unmodified.
+- Problems: spake2-kt needs Kotlin 2.4 (upgraded); wrong FileKeyProvider package (fixed); CI log host unreachable (workflow now annotates errors).
+- Follow-up: serial in confirmation and re-check, cancel closes USB, attach/detach handling.
+- Tests: JVM unit tests in CI. Hardware testing: none.
+- Remaining: interactive shell, live logcat, mDNS discovery, firmware package in Standard mode, partition list on screen, wider test coverage.

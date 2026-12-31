@@ -28,3 +28,13 @@
 
 ## 0.1.0
 - First UI preview: navigation, tool screens, previews, history, settings.
+
+## Unreleased
+- Added non-root USB ADB/Fastboot and wireless ADB (pair and connect).
+- Added `backend/nonroot/`, `FastbootOpsTest.kt`, `third_party/`; edited `DeviceViewModel.kt`, `LionApp.kt`, Gradle files, manifest, BACKENDS.md. No files removed.
+- Dependencies: coroutines, okio, BouncyCastle, spake2-kt, androidx.core.
+- Licensing: adb-kt, fastboot-kt and Dioxamine USB transports are Apache-2.0 (license and notice kept in `third_party/`).
+- Upgraded Kotlin 2.0.21 to 2.4.10 (required by spake2-kt).
+- Confirmation shows the device name and serial, re-checked before running.
+- Cancel closes the USB connection; unplugging aborts the operation and updates the list.
+- README, ARCHITECTURE, BACKENDS and DEVELOPMENT_LOG updated; credited rhythmcache.
