@@ -244,7 +244,7 @@ private fun DevicePanel(d: DeviceViewModel) {
     d.pending?.let { p ->
         AlertDialog({ d.pending = null },
             title = { Text(p.action + "?") },
-            text = { Text("Device: ${p.serial}\nCommand: ${p.tool} ${p.summary}\n\nThis can erase data or stop the device from booting.") },
+            text = { Text("Device: ${p.label}\nCommand: ${p.tool} ${p.summary}\n\nThis can erase data or stop the device from booting.") },
             confirmButton = { TextButton({ d.confirm() }) { Text(p.action) } },
             dismissButton = { TextButton({ d.pending = null }) { Text("Cancel") } })
     }

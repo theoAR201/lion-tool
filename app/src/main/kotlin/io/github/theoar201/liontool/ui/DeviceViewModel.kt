@@ -13,11 +13,19 @@ import java.io.File
 import io.github.theoar201.liontool.backend.nonroot.UsbBackend
 import kotlinx.coroutines.*
 
-data class Pending(val tool: String, val action: String, val serial: String, val args: List<String>, val summary: String, val root: Boolean)
+data class Pending(val tool: String, val action: String, val serial: String, val args: List<String>, val summary: String, val root: Boolean,
+    val label: String = serial, val usbSerial: String? = null)
 
 class DeviceViewModel(app: Application) : AndroidViewModel(app) {
     private val exec = Executor()
     private val usb = UsbBackend(app)
+    private val unwatch = usb.watch {
+        if (!root) {
+            devices = usb.devices(tool)
+            if (devices.none { it.serial == selected }) { selected = null; info = emptyMap() }
+        }
+    }
+    override fun onCleared() = unwatch()
     var root by mutableStateOf(false); private set
     fun useRoot(value: Boolean) {
         if (busy) return
@@ -129,7 +137,9 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
             val pull = getApplication<Application>().getExternalFilesDir(null)!!.path
             val args = if (tool == "adb") adbArgs(action, input, pull) else fastbootArgs(action, input)
             val p = Pending(tool, action, serial, args, args.joinToString(" ") { it.substringAfterLast("/picked/") }, root)
-            if (destructive) pending = p else execute(p)
+            val target = if (root) serial to null else usb.identify(serial)
+            val checked = p.copy(label = target.first, usbSerial = target.second)
+            if (destructive) pending = checked else execute(checked)
         }
     }
 
@@ -141,7 +151,8 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
         output = "Running: ${p.action}"
         val seconds = if (cancellable) 60L else 900L
         val r = if (p.root) call(p.tool, listOf("-s", p.serial) + p.args, seconds)
-            else withTimeoutOrNull(seconds * 1000) { usb.run(p.tool, p.serial, p.args) } ?: Result(124, "", "")
+            else if (cancellable) withTimeoutOrNull(seconds * 1000) { usb.run(p.tool, p.serial, p.args, p.usbSerial) } ?: Result(124, "", "")
+            else usb.run(p.tool, p.serial, p.args, p.usbSerial) // no overall limit: never cut off a long write
         output = (if (r.ok) "Done (exit 0)" else if (r.code == 124) "Timed out" else "Failed (exit ${r.code})") + "\n" + r.text
     }
 }

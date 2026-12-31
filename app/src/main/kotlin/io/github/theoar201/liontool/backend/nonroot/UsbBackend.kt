@@ -21,6 +21,47 @@ class UsbBackend(private val context: Context) {
     private val keys = FileKeyProvider(File(context.filesDir, "adbkey"))
     val wireless = mutableListOf<String>()
 
+    @Volatile private var abort: (() -> Unit)? = null
+    @Volatile private var activeId: String? = null
+    @Volatile private var lost = false
+
+    /** Calls [onChange] on USB attach/detach and aborts the operation on a removed device. */
+    fun watch(onChange: () -> Unit): () -> Unit {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                @Suppress("DEPRECATION")
+                val d = i.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE)
+                if (i.action == UsbManager.ACTION_USB_DEVICE_DETACHED && d?.deviceName == activeId) {
+                    lost = true
+                    abort?.let { stop -> Thread { runCatching(stop) }.start() }
+                }
+                onChange()
+            }
+        }
+        val filter = IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+        filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        return { context.unregisterReceiver(receiver) }
+    }
+
+    /** Text for the confirmation dialog, plus the USB serial to re-check before running. */
+    suspend fun identify(id: String): Pair<String, String?> {
+        if (id in wireless) return "Wireless $id" to null
+        val d = usb.deviceList[id] ?: error("Device disconnected")
+        permit(d)
+        val serial = d.serialNumber
+        return "${d.productName ?: "USB device"}, serial ${serial ?: "not reported ($id)"}" to serial
+    }
+
+    private suspend fun <T> session(id: String, block: suspend () -> T): T {
+        activeId = id; lost = false; abort = null
+        try {
+            val result = abortOnCancel({ abort?.invoke() }, block)
+            check(!lost) { "Device disconnected during the operation" }
+            return result
+        } finally { activeId = null; abort = null }
+    }
+
     private fun match(d: UsbDevice, tool: String) =
         if (tool == "adb") UsbPacketTransport.findAdbInterface(d) else UsbFastbootTransport.findFastbootInterface(d)
 
@@ -51,10 +92,11 @@ class UsbBackend(private val context: Context) {
 
     private class Link(val c: UsbDeviceConnection, val i: UsbInterface, val input: UsbEndpoint, val output: UsbEndpoint)
 
-    private suspend fun link(id: String, tool: String): Link {
+    private suspend fun link(id: String, tool: String, expected: String? = null): Link {
         val d = usb.deviceList[id] ?: error("Device disconnected. Refresh and select it again.")
         val i = match(d, tool) ?: error("Device changed mode. Refresh and select it again.")
         permit(d)
+        check(expected == null || d.serialNumber == expected) { "A different device is connected. Nothing was sent." }
         val (input, output) = UsbPacketTransport.findAdbEndpoints(i) ?: error("No bulk endpoints")
         val c = usb.openDevice(d) ?: error("Cannot open USB device")
         if (!c.claimInterface(i, true)) { c.close(); error("USB interface is busy") }
@@ -67,13 +109,16 @@ class UsbBackend(private val context: Context) {
         return address.substringBeforeLast(':') to port
     }
 
-    private suspend fun adb(id: String): AdbClient {
+    private suspend fun adb(id: String, expected: String? = null): AdbClient {
         if (id in wireless) {
             val (host, port) = endpoint(id)
-            return if (port == 5555) AdbClient.connectTcp(host, port, keys) else AdbClient.connectTls(host, port, keys)
+            val client = if (port == 5555) AdbClient.connectTcp(host, port, keys) else AdbClient.connectTls(host, port, keys)
+            abort = { client.close() }
+            return client
         }
-        val l = link(id, "adb")
+        val l = link(id, "adb", expected)
         val t = UsbPacketTransport(l.c, l.i, l.input, l.output)
+        abort = { t.close() }
         return try { AdbClient.connect(t, keys) } catch (e: Throwable) { t.close(); throw e }
     }
 
@@ -89,10 +134,14 @@ class UsbBackend(private val context: Context) {
         Unit
     }
 
-    private suspend fun fastboot(id: String): FastbootTransport =
-        link(id, "fastboot").let { AndroidUsbFastbootTransport(it.c, it.i, it.input, it.output, 30_000) }
+    private suspend fun fastboot(id: String, expected: String? = null): FastbootTransport {
+        val l = link(id, "fastboot", expected)
+        val t = AndroidUsbFastbootTransport(l.c, l.i, l.input, l.output, 120_000)
+        abort = { t.close() }
+        return t
+    }
 
-    suspend fun info(tool: String, id: String): Map<String, String> = withContext(Dispatchers.IO) {
+    suspend fun info(tool: String, id: String): Map<String, String> = withContext(Dispatchers.IO) { session(id) {
         if (tool == "adb") adb(id).use { c ->
             listOf("Serial number" to "ro.serialno", "Manufacturer" to "ro.product.manufacturer",
                 "Model" to "ro.product.model", "Product" to "ro.product.name",
@@ -107,14 +156,14 @@ class UsbBackend(private val context: Context) {
                 .mapNotNull { (label, key) -> v[key]?.let { label to it } }.toMap() +
                 v.filterKeys { it.startsWith("partition-size:") }
         }
-    }
+    } }
 
-    suspend fun run(tool: String, id: String, args: List<String>): Result = withContext(Dispatchers.IO) {
+    suspend fun run(tool: String, id: String, args: List<String>, expected: String? = null): Result = withContext(Dispatchers.IO) { session(id) {
         if (tool == "fastboot") {
             val log = StringBuilder()
-            fastbootOp(fastboot(id), args) { log.appendLine(it) }
+            fastbootOp(fastboot(id, expected), args) { log.appendLine(it) }
             Result(0, log.toString(), "")
-        } else adb(id).use { c ->
+        } else adb(id, expected).use { c ->
             suspend fun shell(cmd: String) = c.shell(cmd).let { Result(it.exitCode, it.stdoutText, it.stderrText) }
             when (args[0]) {
                 "shell" -> shell(args.drop(1).joinToString(" "))
@@ -136,4 +185,5 @@ class UsbBackend(private val context: Context) {
             }
         }
     }
+} }
 }

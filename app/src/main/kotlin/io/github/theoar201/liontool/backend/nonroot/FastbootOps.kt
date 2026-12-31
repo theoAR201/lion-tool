@@ -3,6 +3,16 @@ package io.github.theoar201.liontool.backend.nonroot
 
 import io.github.rhythmcache.fastboot.*
 import java.io.File
+import kotlinx.coroutines.*
+
+/** Runs [abort] as soon as the caller is cancelled, to unblock a thread stuck in blocking I/O. */
+suspend fun <T> abortOnCancel(abort: () -> Unit, block: suspend () -> T): T = coroutineScope {
+    var finished = false
+    val watcher = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+        try { awaitCancellation() } finally { if (!finished) runCatching(abort) }
+    }
+    try { block().also { finished = true } } finally { watcher.cancel() }
+}
 
 /** Runs one command from [io.github.theoar201.liontool.backend.fastbootArgs] exactly once. */
 suspend fun fastbootOp(transport: FastbootTransport, args: List<String>, log: (String) -> Unit) {

@@ -1,6 +1,7 @@
 import io.github.rhythmcache.fastboot.FastbootTransport
 import io.github.theoar201.liontool.backend.nonroot.fastbootOp
-import kotlinx.coroutines.runBlocking
+import io.github.theoar201.liontool.backend.nonroot.abortOnCancel
+import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -13,6 +14,11 @@ class FastbootOpsTest {
             val b = queue.removeFirst().toByteArray(); b.copyInto(buffer, offset); return b.size
         }
         override fun close() {}
+    }
+    @Test fun cancelUnblocksIo() = runBlocking {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val job = launch(Dispatchers.Default) { abortOnCancel({ gate.countDown() }) { gate.await() } }
+        delay(200); withTimeout(5000) { job.cancelAndJoin() }
     }
     @Test fun infoThenOkay() = runBlocking {
         val t = Fake("INFOerasing", "OKAY"); val log = mutableListOf<String>()
