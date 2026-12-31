@@ -184,6 +184,5 @@ class UsbBackend(private val context: Context) {
                 else -> error("${args[0]} is not supported")
             }
         }
-    }
 } }
 }
