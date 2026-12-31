@@ -22,9 +22,20 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
         if (devices.none { it.serial == selected }) { selected = null; info = emptyMap() }
     }
     override fun onCleared() = unwatch()
-    fun wireless(address: String, code: String) = launch(true) {
-        if (code.isBlank()) { usb.connectWireless(address.trim()); devices = usb.devices("adb"); output = "Connected. Select the device." }
-        else { usb.pair(address.trim(), code.trim()); output = "Paired. Now connect using the connection port." }
+    fun pair(address: String, code: String, onPaired: () -> Unit) = launch(true) {
+        output = "Pairing..."
+        usb.pair(address.trim(), code.trim())
+        onPaired()
+        output = "Paired. Now enter the address from the main Wireless debugging screen and tap Connect."
+    }
+    fun connect(address: String) = launch(true) {
+        output = "Connecting..."
+        usb.connectWireless(address.trim())
+        devices = usb.devices("adb")
+        selected = address.trim()
+        info = emptyMap()
+        loadInfo()
+        output = "Connected."
     }
     var tool by mutableStateOf("")
     var devices by mutableStateOf(emptyList<Device>()); private set

@@ -1,5 +1,5 @@
 # Lion Tool
-An Android device servicing workstation with **ADB and Fastboot, no root needed** (ARM64 build, not yet tested on hardware). MediaTek, Qualcomm EDL, Samsung and Unisoc screens are still UI previews.
+An Android device servicing workstation with **ADB and Fastboot, no root needed** (ARM64 build). ADB and Fastboot work over USB OTG; wireless pairing still needs work. MediaTek, Qualcomm EDL, Samsung and Unisoc screens are still UI previews.
 
 ## ADB and Fastboot
 - No root: USB OTG through Android's USB permission, and wireless ADB by pairing code and IP:port.

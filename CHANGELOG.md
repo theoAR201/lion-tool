@@ -11,6 +11,7 @@
 - Clear button on file selectors, dashboard button to Device manager, "View all" on recent activity.
 
 ### Changed
+- Wireless ADB has separate pair and connect steps.
 - ADB and Fastboot are no longer labelled as previews; other protocols still are.
 - Redesigned dashboard, tool screens, drawer, theme and large-screen layout.
 - Upgraded Kotlin to 2.4.10.

@@ -223,11 +223,21 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
 private fun DevicePanel(d: DeviceViewModel) {
     Panel("Devices") {
         if (d.tool == "adb") {
-            var address by remember { mutableStateOf("") }
+            var pairAddress by remember { mutableStateOf("") }
             var code by remember { mutableStateOf("") }
-            OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("Wireless IP:port") }, singleLine = true)
-            OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), label = { Text("Pairing code (only to pair)") }, singleLine = true)
-            TextButton({ d.wireless(address, code) }, enabled = !d.busy && address.isNotBlank()) { Text(if (code.isBlank()) "Connect" else "Pair") }
+            var address by remember { mutableStateOf("") }
+            Text("Wireless: 1. Pair (first time only)", style = MaterialTheme.typography.titleSmall)
+            Text("On the target, open Wireless debugging, then Pair device with pairing code. Keep that dialog open.",
+                style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(pairAddress, { pairAddress = it }, Modifier.fillMaxWidth(), label = { Text("Pairing IP:port") }, singleLine = true)
+            OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), label = { Text("6-digit pairing code") }, singleLine = true)
+            TextButton({ d.pair(pairAddress, code) { code = "" } },
+                enabled = !d.busy && pairAddress.isNotBlank() && code.isNotBlank()) { Text("Pair") }
+            Text("2. Connect", style = MaterialTheme.typography.titleSmall)
+            Text("Use the IP:port on the main Wireless debugging screen. Its port differs from the pairing port.",
+                style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("Connection IP:port") }, singleLine = true)
+            TextButton({ d.connect(address) }, enabled = !d.busy && address.isNotBlank()) { Text("Connect") }
         }
         if (d.devices.isEmpty()) Text("No device listed. Connect over OTG, then refresh.")
         d.devices.forEach { FilterChip(d.selected == it.serial, { d.select(it.serial) }, { Text(it.serial + ", " + it.state) }, enabled = !d.busy) }

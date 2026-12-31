@@ -39,3 +39,4 @@
 - Fixed a stray brace in `UsbBackend.kt` that broke the build.
 - Removed root mode: one non-root backend, smaller APK. Firmware package flashing went with it.
 - Verification: unit tests and debug build in GitHub Actions. Signed release build not yet run. Hardware testing: none.
+- Later: USB OTG ADB and Fastboot reported working on hardware; wireless pairing needs work. Split the pair and connect fields; not yet retested.
