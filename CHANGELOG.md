@@ -1,6 +1,7 @@
 # Changelog
 ## Unreleased
 ### Added
+- MediaTek fixes: Connect no longer requires a Download Agent file; detection matches MediaTek download-mode devices on CDC interfaces; `GET_HW_CODE` reads code and status; scatter files with a `general` block or blank `file_name` parse correctly.
 - MediaTek backend: non-root BROM/Preloader handshake and hardware-code read (`Connect`), a scatter file parser, and input validation for the partition and firmware actions. Partition read/write/erase and firmware flashing are validated but not yet executed; see BACKENDS.md. No root fallback: Lion Tool has no root backend to fall back to (root mode was removed earlier; see below).
 - THIRD_PARTY_LICENSES.md: attribution for vendored and referenced third-party projects, including why Penumbra is referenced (not vendored) and why RaffXLink-android was evaluated and not used.
 - Read details in Device manager, and a live Dashboard with model, mode, serial and app version.

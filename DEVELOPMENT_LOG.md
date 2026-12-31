@@ -55,3 +55,11 @@
 - Decision: shipped Connect (handshake + hardware code, read-only) as real, working code, and left Download Agent handoff plus partition read/write/erase/firmware flash explicitly unimplemented rather than guessing at exact DA command framing, because a wrong write there bricks real hardware and no DA protocol spec was verified against hardware in this change.
 - Tests: JVM unit tests only (scatter parser, mtkArgs validation, mode classification). Not run against an Android build: this environment could not reach the Android/Google Maven repositories needed to assemble the app, and has no kotlinc for even a plain-Kotlin compile check, so none of this has been compiled, only reviewed by hand against the existing adb-kt/fastboot-kt call patterns.
 - Remaining: compile and run `gradle :app:testDebugUnitTest :app:assembleDebug` (not possible in this environment); hardware test of the BROM handshake and hw-code read; verify the MediaTek DA command protocol (V5 XFlash first, V6 XML after) against hardware or an authoritative spec before implementing send-DA/read/write/erase/flash; decide whether to also surface the DA upload step on the Boot tab once that protocol work lands.
+
+## 2027-01-01: MediaTek Connect fixes and first verified build
+- Commit 4829451 failed in GitHub Actions. Reproduced locally: `MtkScatterTest.emptyTextIsRejected` was not a void method, so JUnit rejected the class. The full CI log was not reachable.
+- Fixed: Connect button disabled without a Download Agent (and failing with one); interface match took any 0xFF interface, including ADB, and missed CDC; `GET_HW_CODE` read 2 of 4 bytes and could truncate packets; handshake had no retry; scatter parser rejected the `general` block and read the next line as a blank `file_name`.
+- Added: backend/nonroot/BromProtocol.kt, BromProtocolTest.kt, scatter tests.
+- Protocol behaviour checked against mtkclient f591dcf (read for reference, no code copied).
+- Verification: GitHub Actions passed `gradle :app:testDebugUnitTest :app:assembleDebug` on fc88a82. 21 of the unit tests were also run locally with kotlinc 2.4.10 (not the FastbootOps tests). Hardware testing: none.
+- Remaining: hardware test of Connect; DA protocol and partition operations, still not implemented.
