@@ -2,7 +2,7 @@
 ADB and Fastboot have real backends; other protocols are UI previews.
 
 - `model/Catalog.kt`: sections, tabs and items as data.
-- `ui/LionApp.kt`: navigation (drawer; permanent at 840dp and wider) and screens. One generic renderer draws protocol tabs, with branches for Reboot, Shell, Logs and Samsung Flash.
+- `ui/LionApp.kt`: navigation (drawer; permanent at 840dp and wider) and screens. One generic renderer draws protocol tabs, with branches for Reboot, Shell, Logs and Samsung Flash. On ADB and Fastboot, `DevicePanel` shows the picker until a device is ready, then `ConnectedCard`; `Wireless` holds the connect and pair steps.
 - `ui/Components.kt`: reusable composables.
 - `ui/LionViewModel.kt`: in-memory state (section, tabs, field values, history, preferences). Lost when the process ends.
 - `theme/Theme.kt`: colors, type, shapes, spacing.

@@ -8,7 +8,12 @@ An Android device servicing workstation with **ADB and Fastboot, no root needed*
 - Fastboot: device info, flash and erase partitions, boot an image once, reboot, lock and unlock the bootloader.
 - Fastboot, new: command console (`getvar`, `oem`, `flashing`), read all variables, set active slot, continue boot, logical partitions.
 
-To use: connect the target, open ADB or Fastboot, tap Refresh, select the device. For wireless ADB, pair with the pairing port and code, then connect with the connection port. See BACKENDS.md for limits.
+### Using it
+- **USB:** plug the target in over OTG, open ADB or Fastboot, tap Refresh. A single device is selected automatically; with several, tap one.
+- **Wi-Fi (ADB):** tap Connect over Wi-Fi. For a new device, choose Pair new device and use the pairing address and code. Then connect with the port from the main Wireless debugging screen.
+- Once connected, the picker collapses to one card. Tap Change to switch devices. For a USB ADB device, the card can also enable TCP port 5555.
+
+See BACKENDS.md for limits.
 
 ## Screens
 Dashboard, Device manager, ADB, Fastboot, MediaTek, Qualcomm EDL, Samsung, Unisoc, Operations, Settings.
@@ -27,6 +32,7 @@ CI reads the keys from repository secrets; none are stored in the repository.
 Pushing a `v*` tag also builds a signed release APK (`apk-release` artifact). Without the secrets, debug builds use Android's default debug key.
 
 ## Planned integrations (not yet integrated)
+- Screen mirroring for ADB, scrcpy-style, as in [Dioxamine](https://github.com/rhythmcache/dioxamine) (after ADB and Fastboot are polished)
 - MediaTek: https://github.com/shomykohai/penumbra
 - Qualcomm: https://github.com/qualcomm/qdl
 - Samsung: https://github.com/Gabriel2392/brokkr-flash
