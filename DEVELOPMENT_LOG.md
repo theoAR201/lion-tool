@@ -33,3 +33,9 @@
 - Follow-up: serial in confirmation and re-check, cancel closes USB, attach/detach handling.
 - Tests: JVM unit tests in CI. Hardware testing: none.
 - Remaining: interactive shell, live logcat, mDNS discovery, firmware package in Standard mode, partition list on screen, wider test coverage.
+
+## 2027-01-01: Signing, icon, root mode removal
+- Added CI signing from repository secrets and an adaptive launcher icon.
+- Fixed a stray brace in `UsbBackend.kt` that broke the build.
+- Removed root mode: one non-root backend, smaller APK. Firmware package flashing went with it.
+- Verification: unit tests and debug build in GitHub Actions. Signed release build not yet run. Hardware testing: none.

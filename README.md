@@ -2,17 +2,27 @@
 An Android device servicing workstation with **ADB and Fastboot, no root needed** (ARM64 build, not yet tested on hardware). MediaTek, Qualcomm EDL, Samsung and Unisoc screens are still UI previews.
 
 ## ADB and Fastboot
-- USB OTG through Android's USB permission, and wireless ADB by pairing code and IP:port.
+- No root: USB OTG through Android's USB permission, and wireless ADB by pairing code and IP:port.
+- ADB: device info, shell command, install, list and uninstall apps, push and pull files, logcat dump, reboot.
+- Fastboot: device info, flash and erase partitions, boot an image once, reboot, lock and unlock the bootloader.
 
 To use: connect the target, open ADB or Fastboot, tap Refresh, select the device. For wireless ADB, pair with the pairing port and code, then connect with the connection port. See BACKENDS.md for limits.
 
 ## Screens
 Dashboard, Device manager, ADB, Fastboot, MediaTek, Qualcomm EDL, Samsung, Unisoc, Operations, Settings.
 
-Preview actions on the other protocol screens are logged in Operations. Destructive previews ask for confirmation by default.
+The Device manager screen does not detect devices yet; use Refresh on the ADB or Fastboot screen. Preview actions on the other protocol screens are logged in Operations. Destructive previews ask for confirmation by default.
 
 ## Stack and build
-Kotlin 2.4.10, Jetpack Compose, Material 3. With JDK 17, Android SDK 35 and Gradle 8.9: `gradle :app:testDebugUnitTest :app:assembleDebug`. GitHub Actions runs both.
+Kotlin 2.4.10, Jetpack Compose, Material 3. With JDK 17, Android SDK 35 and Gradle 8.9: `gradle :app:testDebugUnitTest :app:assembleDebug`. GitHub Actions runs both and uploads the debug APK as the `apk` artifact.
+
+### Signing
+CI reads the keys from repository secrets; none are stored in the repository.
+
+- Debug: `DEBUG_KEYSTORE_BASE64`, `DEBUG_KEYSTORE_PASSWORD`, `DEBUG_KEY_PASSWORD` (alias `liontool-debug`).
+- Release: `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_PASSWORD` (alias `liontool`).
+
+Pushing a `v*` tag also builds a signed release APK (`apk-release` artifact). Without the secrets, debug builds use Android's default debug key.
 
 ## Planned integrations (not yet integrated)
 - MediaTek: https://github.com/shomykohai/penumbra
