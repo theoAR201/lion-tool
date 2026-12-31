@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+### Added
+- Adaptive launcher icon with a themed (monochrome) layer.
 ### Changed
 - ADB and Fastboot are no longer labelled as previews; other protocols still are.
 ### Backend
