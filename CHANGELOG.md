@@ -7,7 +7,7 @@
 - Fastboot command console, read all variables, set active slot, continue boot, logical partitions.
 - ADB over USB and Wi-Fi, and Fastboot over USB, without root: device info, commands, confirmations, output.
 - Serial re-check before USB commands, cancel for read operations, attach and detach handling.
-- Fastboot lock state tab and reboot targets.
+- Fastboot lock controls and reboot targets.
 - Adaptive launcher icon with a themed (monochrome) layer.
 - CI signing for debug builds and for release builds on `v*` tags.
 - Unit tests, ARCHITECTURE.md, BACKENDS.md.
