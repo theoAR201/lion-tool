@@ -2,7 +2,12 @@
 // Copyright (C) 2027 theoAR201
 package io.github.theoar201.liontool.ui
 
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.*
@@ -27,7 +32,22 @@ import kotlinx.coroutines.launch
 fun LionApp(vm: LionViewModel = viewModel()) = LionTheme(vm.dark) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    var pending by remember { mutableStateOf<String?>(null) }
+    var pending by rememberSaveable { mutableStateOf<String?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val activity = LocalContext.current as? ComponentActivity
+    // System bar icons must follow the in-app theme, not the system one.
+    LaunchedEffect(vm.dark) {
+        val clear = android.graphics.Color.TRANSPARENT
+        val style = if (vm.dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
+        activity?.enableEdgeToEdge(style, style)
+    }
+    LaunchedEffect(vm.notice) {
+        vm.notice?.let {
+            val result = snackbar.showSnackbar("Preview logged: $it", "View", duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) vm.section = 8
+            vm.notice = null
+        }
+    }
     BackHandler(vm.section != 0) { vm.section = 0 }
     BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
     val menu: @Composable () -> Unit = {
@@ -49,7 +69,7 @@ fun LionApp(vm: LionViewModel = viewModel()) = LionTheme(vm.dark) {
     BoxWithConstraints {
     val wide = maxWidth >= 840.dp
     val content: @Composable () -> Unit = {
-        Scaffold(topBar = {
+        Scaffold(snackbarHost = { SnackbarHost(snackbar) }, topBar = {
             TopAppBar({ Text(sections[vm.section].title) }, navigationIcon = {
                 if (!wide) IconButton({ scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, "Open navigation") }
             })
@@ -106,6 +126,8 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
     val items = section.tabs[tab].items
     fun key(item: Item) = "$index/$tab/$item"
     StatusChip("No device. Preview only, nothing is sent.")
+    if (section.title == "Device manager") EmptyState("No devices found",
+        "Device detection is not built yet, so a connected phone will not appear here.")
     if (stages(section.title).isNotEmpty()) Stages(stages(section.title))
     val name = section.tabs[tab].title
     if (name == "Reboot") {
@@ -147,7 +169,12 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
         Console(if (name == "Logs") "logcat $typed" else typed)
     }
     val actions = items.filterIsInstance<Item.Action>()
-    val filled = fields.any { !vm.values[key(it)].isNullOrBlank() }
+    fun has(item: Item) = !vm.values[key(item)].isNullOrBlank()
+    fun ready(action: String) = when (action) {
+        "Write partition" -> fields.all { has(it) }
+        "Erase partition", "Uninstall package" -> fields.filterIsInstance<Item.Input>().all { has(it) }
+        else -> fields.any { has(it) }
+    }
     val safe = actions.filter { !it.destructive }
     safe.forEachIndexed { i, a ->
         val run = { vm.preview(section.title + ": " + a.label); Unit }
@@ -157,11 +184,11 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
     }
     val risky = actions.filter { it.destructive }
     if (risky.isNotEmpty()) Panel("Changes device data") {
-        if (!filled) Text("Fill in a field or choose a file to enable.", style = MaterialTheme.typography.bodySmall)
+        if (risky.any { !ready(it.label) }) Text("Complete the required fields or files to enable.", style = MaterialTheme.typography.bodySmall)
         risky.forEach { a ->
             val name = section.title + ": " + a.label
             OutlinedButton({ if (vm.confirmRisky) confirm(name) else vm.preview(name, true) },
-                Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = filled, shape = MaterialTheme.shapes.small,
+                Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = ready(a.label), shape = MaterialTheme.shapes.small,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
             ) { Text("Preview: " + a.label) }
         }
@@ -173,8 +200,10 @@ private fun Dashboard(vm: LionViewModel) {
     Panel {
         StatusChip("Disconnected")
         Text("No device connected", style = MaterialTheme.typography.headlineSmall)
-        ReadoutGrid(listOf("Model" to "Not available", "Root access" to "Not checked",
-            "Mode" to "Not available", "Previewed actions" to vm.history.size.toString()))
+        ReadoutGrid(listOf("Model" to "Not available", "Mode" to "Not available",
+            "Root access" to "Not checked", "App" to "UI preview 0.1.0"))
+        Button({ vm.section = 1 }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = MaterialTheme.shapes.small) { Text("Open device manager") }
     }
     Text("Service modes", style = MaterialTheme.typography.titleMedium)
     BoxWithConstraints {
@@ -201,7 +230,10 @@ private fun Dashboard(vm: LionViewModel) {
     }
     Panel("Recent activity") {
         if (vm.history.isEmpty()) Text("Nothing yet. Preview an action to see it here.")
-        else vm.history.take(3).forEach { LogRow(it) }
+        else {
+            vm.history.take(3).forEach { LogRow(it) }
+            TextButton({ vm.section = 8 }) { Text("View all") }
+        }
     }
 }
 
@@ -219,17 +251,28 @@ private fun LogRow(op: Operation) = Row(horizontalArrangement = Arrangement.spac
 
 @Composable
 private fun Operations(vm: LionViewModel) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var riskyOnly by rememberSaveable { mutableStateOf(false) }
+    var clearing by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search history") }, singleLine = true)
-    val shown = vm.history.filter { it.name.contains(query, ignoreCase = true) }
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        FilterChip(!riskyOnly, { riskyOnly = false }, { Text("All") })
+        FilterChip(riskyOnly, { riskyOnly = true }, { Text("Destructive") })
+    }
+    val shown = vm.history.filter { it.name.contains(query, ignoreCase = true) && (!riskyOnly || it.risky) }
     Panel("${shown.size} of ${vm.history.size} operations") {
-        if (shown.isEmpty()) Text(if (vm.history.isEmpty()) "Preview an action to start the log." else "No matches. Try another search.")
+        if (shown.isEmpty()) Text(if (vm.history.isEmpty()) "Preview an action to start the log." else "No matches. Change the search or filter.")
         shown.forEachIndexed { i, op ->
             if (i > 0) HorizontalDivider()
             LogRow(op)
         }
     }
-    if (vm.history.isNotEmpty()) TextButton({ vm.history.clear() }) { Text("Clear history") }
+    if (vm.history.isNotEmpty()) TextButton({ clearing = true }) { Text("Clear history") }
+    if (clearing) AlertDialog({ clearing = false },
+        title = { Text("Clear history?") },
+        text = { Text("All logged previews will be removed.") },
+        confirmButton = { TextButton({ vm.history.clear(); clearing = false }) { Text("Clear history") } },
+        dismissButton = { TextButton({ clearing = false }) { Text("Cancel") } })
 }
 
 @Composable

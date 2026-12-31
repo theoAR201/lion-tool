@@ -15,6 +15,10 @@ class LionViewModel : ViewModel() {
     val tabs = mutableStateMapOf<Int, Int>()
     val values = mutableStateMapOf<String, String>()
     val history = mutableStateListOf<Operation>()
-    fun preview(action: String, risky: Boolean = false) = history.add(0, Operation(action,
-        java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")), risky))
+    var notice by mutableStateOf<String?>(null)
+    fun preview(action: String, risky: Boolean = false) {
+        val time = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
+        history.add(0, Operation(action, time, risky))
+        notice = action
+    }
 }

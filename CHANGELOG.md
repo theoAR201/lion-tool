@@ -1,5 +1,18 @@
 # Changelog
 ## Unreleased
+### Added
+- Snackbar after each preview, with a shortcut to the history.
+- Destructive filter and clear-history confirmation in Operations.
+- Device manager empty state; clear button on file selectors.
+- Dashboard button to Device manager, and "View all" on recent activity.
+- ARCHITECTURE.md.
+### Fixed
+- System bar icons now follow the in-app theme.
+- Write partition needs both name and image; erase and uninstall need the name.
+- File selectors show the file's display name instead of a document ID.
+- Confirm dialog, search and filter survive rotation.
+### Removed
+- "Previewed actions" readout on the dashboard (replaced by app status).
 ### Changed
 - Refined dark palette, type scale and shapes.
 - New dashboard with device readout and adaptive service-mode tiles.

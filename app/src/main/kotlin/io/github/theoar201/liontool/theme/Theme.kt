@@ -15,6 +15,7 @@ object Space { val xs = 4.dp; val s = 8.dp; val m = 16.dp; val l = 24.dp }
 private val Dark = darkColorScheme(
     primary = Color(0xFFE9B44C), onPrimary = Color(0xFF261A00),
     primaryContainer = Color(0xFF453614), onPrimaryContainer = Color(0xFFFFDF9E),
+    secondary = Color(0xFFD5C4A1), tertiary = Color(0xFFB4BCC8),
     secondaryContainer = Color(0xFF2D3440), onSecondaryContainer = Color(0xFFE6E9EF),
     background = Color(0xFF111418), surface = Color(0xFF111418),
     surfaceContainerLow = Color(0xFF181C22), surfaceContainer = Color(0xFF1C2128),
@@ -24,6 +25,7 @@ private val Dark = darkColorScheme(
 )
 private val Light = lightColorScheme(
     primary = Color(0xFF735000), primaryContainer = Color(0xFFFFDF9E), onPrimaryContainer = Color(0xFF261A00),
+    secondary = Color(0xFF6A5D3F), tertiary = Color(0xFF454D59),
     secondaryContainer = Color(0xFFE7E2D8), onSecondaryContainer = Color(0xFF1C1B17),
     background = Color(0xFFF8F9FB), surface = Color(0xFFF8F9FB),
     surfaceContainerLow = Color(0xFFF1F3F6), surfaceContainer = Color(0xFFEBEEF2),

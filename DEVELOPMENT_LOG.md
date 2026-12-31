@@ -12,3 +12,10 @@
 - ADB Shell/Logs console, Samsung Flash slots, loader order, reboot rows.
 - Light palette and large-font handling.
 - UI only. Not run on a device or emulator.
+
+## 2027-01-01: Feedback and input fixes
+- Modified: LionApp.kt, Components.kt, LionViewModel.kt, Theme.kt, CHANGELOG.md, README.md. Created: ARCHITECTURE.md. Removed: none.
+- Why: previews gave no visible response, destructive buttons enabled on partial input, and bar icons could be unreadable.
+- UI only; no backend or device code.
+- Not run on a device or emulator. Build status: see the GitHub Actions run for this commit.
+- Outstanding: settings and history are not persisted; no tests or screenshots; drawer has no icons; protocol screens keep their existing layouts.

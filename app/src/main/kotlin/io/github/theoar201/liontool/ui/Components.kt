@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import android.provider.OpenableColumns
 import io.github.theoar201.liontool.theme.Space
 
 @Composable
@@ -66,8 +68,16 @@ fun Stages(steps: List<String>) = Row(Modifier.fillMaxWidth(), horizontalArrange
 
 @Composable
 fun FileSelector(label: String, selected: String?, onPick: (String) -> Unit, badge: String? = null, hint: String? = null) {
+    val context = LocalContext.current
+    val chosen = selected?.takeIf { it.isNotBlank() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { onPick(it.lastPathSegment?.substringAfterLast('/') ?: "Selected file") }
+        uri?.let {
+            val name = runCatching {
+                context.contentResolver.query(it, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            }.getOrNull()
+            onPick(name ?: "Selected file")
+        }
     }
     Surface({ picker.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -80,11 +90,11 @@ fun FileSelector(label: String, selected: String?, onPick: (String) -> Unit, bad
             }
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.titleSmall)
-                Text(selected ?: hint ?: "No file chosen", style = MaterialTheme.typography.bodySmall,
+                Text(chosen ?: hint ?: "No file chosen", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(if (selected == null) "Choose" else "Change", color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelLarge)
+            if (chosen != null) TextButton({ onPick("") }) { Text("Clear") }
+            else Text("Choose", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -111,4 +121,12 @@ fun Destination(title: String, detail: String, onClick: () -> Unit) = Surface(on
         }
         Text("Preview", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
     }
+}
+
+@Composable
+fun EmptyState(title: String, body: String) = Column(Modifier.fillMaxWidth().padding(vertical = Space.l),
+    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s)) {
+    Text(title, style = MaterialTheme.typography.titleMedium)
+    Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
 }
