@@ -14,11 +14,12 @@ import java.io.File
 import kotlin.coroutines.resume
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.sync.Mutex
 
 /** ADB and Fastboot backend. Opens a fresh connection per operation, so none can go stale. Never calls su. */
 class UsbBackend(private val context: Context) {
     private val usb = context.getSystemService(Context.USB_SERVICE) as UsbManager
-    private val keys = FileKeyProvider(File(context.filesDir, "adbkey"))
+    private val keys = FileKeyProvider(File(context.filesDir, "adbkey"), identityComment = "lion-tool")
     val wireless = mutableListOf<String>()
 
     @Volatile private var abort: (() -> Unit)? = null
@@ -54,13 +55,16 @@ class UsbBackend(private val context: Context) {
     }
 
     private suspend fun <T> session(id: String, block: suspend () -> T): T {
+        check(inUse.tryLock()) { "Another operation is using the connection. Wait for it to finish." }
         activeId = id; lost = false; abort = null
         try {
             val result = abortOnCancel({ abort?.invoke() }, block)
             check(!lost) { "Device disconnected during the operation" }
             return result
-        } finally { activeId = null; abort = null }
+        } finally { activeId = null; abort = null; inUse.unlock() }
     }
+
+    private companion object { val inUse = Mutex() }
 
     private fun match(d: UsbDevice, tool: String) =
         if (tool == "adb") UsbPacketTransport.findAdbInterface(d) else UsbFastbootTransport.findFastbootInterface(d)
@@ -146,6 +150,7 @@ class UsbBackend(private val context: Context) {
             listOf("Serial number" to "ro.serialno", "Manufacturer" to "ro.product.manufacturer",
                 "Model" to "ro.product.model", "Product" to "ro.product.name",
                 "Android version" to "ro.build.version.release", "SDK" to "ro.build.version.sdk",
+                "Security patch" to "ro.build.version.security_patch",
                 "Build fingerprint" to "ro.build.fingerprint")
                 .associate { (label, prop) -> label to runCatching { c.shell("getprop $prop").stdoutText.trim() }.getOrDefault("") }
                 .filterValues { it.isNotEmpty() }

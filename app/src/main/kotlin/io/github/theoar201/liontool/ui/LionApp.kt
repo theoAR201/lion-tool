@@ -291,14 +291,7 @@ private fun DevicePanel(d: DeviceViewModel) {
 
 @Composable
 private fun Dashboard(vm: LionViewModel) {
-    Panel {
-        StatusChip("Disconnected")
-        Text("No device connected", style = MaterialTheme.typography.headlineSmall)
-        ReadoutGrid(listOf("Model" to "Not available", "Mode" to "Not available",
-            "App" to "0.1.0"))
-        Button({ vm.section = 1 }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            shape = MaterialTheme.shapes.small) { Text("Open device manager") }
-    }
+    DashboardDevice(vm)
     Text("Service modes", style = MaterialTheme.typography.titleMedium)
     BoxWithConstraints {
         val columns = if (maxWidth < 340.dp || LocalDensity.current.fontScale > 1.3f) 1 else if (maxWidth < 600.dp) 2 else 3

@@ -1,5 +1,5 @@
 # Lion Tool
-An Android device servicing workstation with **ADB and Fastboot, no root needed** (ARM64 build). ADB and Fastboot over USB OTG are tested on hardware, except the features marked new below; wireless pairing still needs work. MediaTek, Qualcomm EDL, Samsung and Unisoc screens are still UI previews.
+An Android device servicing workstation with **ADB and Fastboot, no root needed** (ARM64 build). ADB and Fastboot over USB OTG are tested on hardware; some newer actions are not yet individually confirmed; wireless ADB works. MediaTek, Qualcomm EDL, Samsung and Unisoc screens are still UI previews.
 
 ## ADB and Fastboot
 - No root: USB OTG through Android's USB permission, and wireless ADB by pairing code and IP:port.
@@ -18,7 +18,7 @@ See BACKENDS.md for limits.
 ## Screens
 Dashboard, Device manager, ADB, Fastboot, MediaTek, Qualcomm EDL, Samsung, Unisoc, Operations, Settings.
 
-Device manager lists every USB device with its mode (ADB, Fastboot, MediaTek BROM or Preloader, Qualcomm EDL, Samsung or Unisoc download), asks for access and opens the matching screen. It only detects; it sends nothing to the device. Preview actions on the other protocol screens are logged in Operations. Destructive previews ask for confirmation by default.
+Device manager lists every USB device with its mode (ADB, Fastboot, MediaTek BROM or Preloader, Qualcomm EDL, Samsung or Unisoc download), asks for access and opens the matching screen. For ADB and Fastboot devices, Read details adds model and version information. Nothing is sent until you ask. The Dashboard shows the connected USB device's model, mode and serial. Preview actions on the other protocol screens are logged in Operations. Destructive previews ask for confirmation by default.
 
 ## Stack and build
 Kotlin 2.4.10, Jetpack Compose, Material 3. With JDK 17, Android SDK 35 and Gradle 8.9: `gradle :app:testDebugUnitTest :app:assembleDebug`. GitHub Actions runs both and uploads the debug APK as the `apk` artifact.

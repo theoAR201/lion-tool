@@ -16,6 +16,11 @@ class LionViewModel : ViewModel() {
     val values = mutableStateMapOf<String, String>()
     val history = mutableStateListOf<Operation>()
     var notice by mutableStateOf<String?>(null)
+    /** Details read from USB devices, by device name. */
+    val details = mutableStateMapOf<String, Map<String, String>>()
+    var reading by mutableStateOf(false)
+    var readError by mutableStateOf("")
+
     fun preview(action: String, risky: Boolean = false) {
         val time = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
         history.add(0, Operation(action, time, risky))

@@ -1,6 +1,7 @@
 # Changelog
 ## Unreleased
 ### Added
+- Read details in Device manager, and a live Dashboard with model, mode, serial and app version.
 - Device manager: live USB detection with mode, access request and a shortcut to the matching screen.
 - ADB sideload, TCP mode, reboot to fastbootd and sideload.
 - Fastboot command console, read all variables, set active slot, continue boot, logical partitions.
@@ -22,6 +23,7 @@
 - Upgraded Kotlin to 2.4.10.
 
 ### Fixed
+- Paired devices show `lion-tool` instead of the library's default `adb_kt` name.
 - Stray brace that stopped `UsbBackend.kt` compiling.
 - System bar icons follow the in-app theme.
 - Destructive actions require their inputs; file selectors show file names; dialog, search and filter survive rotation.

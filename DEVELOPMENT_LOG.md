@@ -43,3 +43,4 @@
 - Later: maintainer reported ADB and Fastboot fully tested. Added sideload, screenshot, TCP mode, slots, logical partitions and a Fastboot console; these are covered by CI build and partial unit tests only.
 - Later: simplified the ADB and Fastboot screens and removed screenshot. UI not yet checked on a device. scrcpy-style mirroring is wanted later.
 - Later: added Device manager detection. CI only; not yet checked with a connected device.
+- Later: maintainer tested ADB, Fastboot and wireless ADB successfully. Renamed the ADB key label and completed Device manager and Dashboard details; those two are not yet tested on hardware.
