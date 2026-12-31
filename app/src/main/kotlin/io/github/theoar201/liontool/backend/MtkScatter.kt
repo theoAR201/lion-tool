@@ -22,9 +22,11 @@ class ScatterException(message: String) : Exception(message)
  * This is plain text, not an executable format: no code from a scatter file is ever run, only read as data. */
 fun parseScatter(text: String): List<ScatterPartition> {
     val blocks = text.split(Regex("(?m)^- ")).drop(1)
+        // Real files open with a "- general:" block that describes the chip, not a partition.
+        .filter { it.startsWith("partition_index:") }
     if (blocks.isEmpty()) throw ScatterException("No partitions found. Is this a MediaTek scatter file?")
     fun field(block: String, key: String): String? =
-        Regex("(?m)^\\s*$key:\\s*(.+?)\\s*$").find(block)?.groupValues?.get(1)?.trim()
+        Regex("(?m)^[ \\t]*$key:[ \\t]*(.*?)[ \\t\\r]*$").find(block)?.groupValues?.get(1)?.trim()
     fun hex(v: String?): Long = v?.removePrefix("0x")?.removePrefix("0X")?.toLongOrNull(16) ?: 0L
     return blocks.map { block ->
         val name = field(block, "partition_name") ?: throw ScatterException("Entry with no partition_name")

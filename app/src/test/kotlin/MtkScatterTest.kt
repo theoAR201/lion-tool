@@ -39,5 +39,12 @@ class MtkScatterTest {
         assertEquals(listOf("boot"), flash.map { it.name })
     }
 
-    @Test fun emptyTextIsRejected() = assertThrows(ScatterException::class.java) { parseScatter("not a scatter file") }
+    @Test fun emptyTextIsRejected() {
+        assertThrows(ScatterException::class.java) { parseScatter("not a scatter file") }
+    }
+
+    @Test fun generalBlockIsSkipped() =
+        assertEquals(2, parseScatter("- general: MTK_PLATFORM_CFG\n  info:\n    - config_version: V1.1.2\n" + sample).size)
+
+    @Test fun blankFileNameStaysBlank() = assertEquals("", parseScatter(sample)[0].file)
 }

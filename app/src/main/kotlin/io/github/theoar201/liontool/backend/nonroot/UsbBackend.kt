@@ -156,6 +156,7 @@ class UsbBackend(private val context: Context) {
     private suspend fun mtk(id: String, expected: String? = null): MtkTransport {
         val l = link(id, "mtk", expected)
         val t = MtkTransport(l.c, l.i, l.input, l.output)
+        usb.deviceList[id]?.let(t::configureSerial)
         abort = { t.close() }
         return t
     }

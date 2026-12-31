@@ -6,16 +6,16 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
+import io.github.rhythmcache.dioxamine.core.UsbPacketTransport
 import java.io.Closeable
-import kotlinx.coroutines.delay
 
 /**
  * Raw USB transport for MediaTek BROM and Preloader mode, and for a Download Agent once one is running.
  *
  * This talks to the device the same way [UsbBackend] already talks ADB and Fastboot: through Android's own USB
  * Host API ([UsbDeviceConnection.bulkTransfer] on an interface claimed with [UsbDeviceConnection.claimInterface]).
- * No root, no native code, no libusb, no JNI. MediaTek's BROM/Preloader/DA endpoint exposes a single vendor-specific
- * bulk interface (class 0xFF), which is exactly the shape Android's non-root USB host API is built for.
+ * No root, no native code, no libusb, no JNI. MediaTek's BROM and Preloader expose a bulk
+ * endpoint pair that Android's non-root USB host API can claim.
  *
  * What this class implements is the publicly documented MediaTek BROM handshake and command framing used by every
  * MediaTek flashing tool (SP Flash Tool, mtkclient, Penumbra) to talk to an already-reachable BROM, Preloader or DA:
@@ -26,69 +26,54 @@ import kotlinx.coroutines.delay
  * Agent handoff; see BACKENDS.md.
  */
 class MtkTransport(private val connection: UsbDeviceConnection, private val iface: UsbInterface,
-    private val input: UsbEndpoint, private val output: UsbEndpoint, private val timeoutMs: Int = 10_000) : Closeable {
+    private val input: UsbEndpoint, private val output: UsbEndpoint, private val timeoutMs: Int = 1_000) : Closeable {
 
-    /** Vendor-specific class 0xFF, one bulk IN and one bulk OUT endpoint: how BROM, Preloader and every MediaTek
-     *  DA present themselves over USB. There is no interface subclass/protocol worth matching on beyond that.
-     *  Endpoint discovery reuses [io.github.rhythmcache.dioxamine.core.UsbPacketTransport.findAdbEndpoints], the
-     *  same generic two-bulk-endpoint finder [UsbBackend] already uses for Fastboot; its name is ADB-specific but
-     *  the logic (first bulk IN, first bulk OUT) is not. */
+    /** BROM and Preloader are CDC serial devices (bulk pair on the CDC data interface, class 0x0A); some firmware
+     *  uses a vendor interface (0xFF) instead. Matching is limited to MediaTek's download-mode USB IDs, so an
+     *  ADB phone or a USB serial adapter is never offered. OEM-specific vendor IDs are not covered. */
     companion object {
-        fun findMtkInterface(device: UsbDevice): UsbInterface? =
-            (0 until device.interfaceCount).map { device.getInterface(it) }
-                .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_VENDOR_SPEC }
+        private val DOWNLOAD_PIDS = setOf(0x0003, 0x2000, 0x2001, 0x201D, 0x20FF, 0x3000, 0x6000)
+
+        fun findMtkInterface(device: UsbDevice): UsbInterface? {
+            if (device.vendorId != 0x0E8D || device.productId !in DOWNLOAD_PIDS) return null
+            val usable = (0 until device.interfaceCount).map { device.getInterface(it) }
+                // Android's ADB and Fastboot interfaces are vendor class with subclass 0x42.
+                .filterNot { it.interfaceClass == UsbConstants.USB_CLASS_VENDOR_SPEC && it.interfaceSubclass == 0x42 }
+                .filter { UsbPacketTransport.findAdbEndpoints(it) != null }
+            return usable.firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_CDC_DATA }
+                ?: usable.firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_VENDOR_SPEC }
+        }
     }
 
-    fun write(data: ByteArray) {
+    /** CDC line setup (921600 8N1, DTR and RTS), as mtkclient does before the handshake. Best effort: a
+     *  device without a CDC control interface is left as it is. */
+    fun configureSerial(device: UsbDevice) {
+        val control = (0 until device.interfaceCount).map { device.getInterface(it) }
+            .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_COMM } ?: return
+        connection.claimInterface(control, true)
+        val coding = byteArrayOf(0x00, 0x10, 0x0E, 0x00, 0, 0, 8)
+        connection.controlTransfer(0x21, 0x20, 0, control.id, coding, coding.size, 1000)
+        connection.controlTransfer(0x21, 0x22, 3, control.id, null, 0, 1000)
+    }
+
+    private fun write(data: ByteArray) {
         val n = connection.bulkTransfer(output, data, data.size, timeoutMs)
         check(n == data.size) { "USB write failed (sent $n of ${data.size} bytes)" }
     }
 
-    fun read(length: Int): ByteArray {
-        val buf = ByteArray(length)
-        val n = connection.bulkTransfer(input, buf, length, timeoutMs)
-        check(n >= 0) { "USB read failed" }
+    /** One whole USB packet. Asking for fewer bytes than the device sent would lose the rest. */
+    private fun receive(): ByteArray {
+        val buf = ByteArray(maxOf(input.maxPacketSize, 512))
+        val n = connection.bulkTransfer(input, buf, buf.size, timeoutMs)
+        check(n > 0) { "USB read failed" }
         return buf.copyOf(n)
     }
 
-    fun readExactly(length: Int): ByteArray {
-        val out = ByteArray(length)
-        var got = 0
-        while (got < length) {
-            val chunk = read(length - got)
-            if (chunk.isEmpty()) error("Device stopped responding")
-            chunk.copyInto(out, got)
-            got += chunk.size
-        }
-        return out
-    }
+    private val brom = BromProtocol(::write, ::receive)
 
-    /**
-     * The BROM handshake: four magic bytes, each echoed back as its bitwise complement. This is how every MediaTek
-     * flashing tool establishes that BROM (or Preloader, which answers the same way) is listening, before any
-     * command is sent. It proves nothing about security state and bypasses nothing; a device with Secure Boot
-     * enabled answers it exactly the same as one without.
-     */
-    suspend fun handshake(): Boolean {
-        for (magic in byteArrayOf(0xA0.toByte(), 0x0A, 0x50, 0x05)) {
-            write(byteArrayOf(magic))
-            val echoed = runCatching { readExactly(1) }.getOrNull() ?: return false
-            val complement = ((magic.toInt() xor 0xFF) and 0xFF).toByte()
-            if (echoed.getOrNull(0) != complement) return false
-            delay(5)
-        }
-        return true
-    }
+    suspend fun handshake(): Boolean = brom.handshake()
 
-    /** GET_HW_CODE (0xFD): asks BROM/Preloader which chipset this is. Two bytes, big-endian, e.g. 0x0717 for an
-     *  MT6797. Returns null if the device doesn't answer like BROM/Preloader at all. */
-    fun hwCode(): Int? = runCatching {
-        write(byteArrayOf(0xFD.toByte()))
-        val echo = readExactly(1)
-        check(echo[0] == 0xFD.toByte()) { "Unexpected echo for GET_HW_CODE" }
-        val code = readExactly(2)
-        ((code[0].toInt() and 0xFF) shl 8) or (code[1].toInt() and 0xFF)
-    }.getOrNull()
+    fun hwCode(): Int? = brom.hwCode()
 
     override fun close() {
         runCatching { connection.releaseInterface(iface) }

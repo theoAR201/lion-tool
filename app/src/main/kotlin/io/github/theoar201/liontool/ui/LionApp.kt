@@ -187,7 +187,7 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
         "Erase partition", "Uninstall package", "Set active slot", "Send command",
         "Create logical partition", "Resize logical partition" -> fields.filterIsInstance<Item.Input>().all { has(it) }
         "Delete logical partition" -> has(fields.first())
-        "Unlock bootloader", "Lock bootloader" -> true
+        "Unlock bootloader", "Lock bootloader", "Connect" -> true // the Download Agent file is optional
         else -> fields.isEmpty() || fields.any { has(it) }
     }
     val safe = actions.filter { !it.destructive }
