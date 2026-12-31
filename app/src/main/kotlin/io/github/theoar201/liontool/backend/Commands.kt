@@ -11,6 +11,15 @@ private fun partition(v: String) = need(v, "[A-Za-z0-9_-]{1,64}", "partition nam
 private fun pkg(v: String) = need(v, """[A-Za-z]\w*(\.\w+)+""", "package name")
 private fun text(v: String, what: String) = v.also { require(it.isNotBlank()) { "Enter a $what" } }
 
+private fun size(v: String) = need(v.trim(), "[0-9]{1,18}", "size in bytes")
+
+/** Turns CLI-style "getvar product" into the wire form "getvar:product". Others, such as "oem x", pass as typed. */
+private fun wire(command: String): String {
+    val words = command.trim().removePrefix("fastboot ").trim()
+    val name = words.substringBefore(' ')
+    return if (name in listOf("getvar", "erase", "set_active") && ' ' in words) "$name:${words.substringAfter(' ').trim()}" else words
+}
+
 /** Arguments after `-s SERIAL`. [input] maps a field label to its text or local file path. */
 fun adbArgs(action: String, input: (String) -> String, pullDir: String): List<String> = when (action) {
     "Run command" -> listOf("shell", text(input("Command"), "command"))
@@ -25,6 +34,11 @@ fun adbArgs(action: String, input: (String) -> String, pullDir: String): List<St
     "Reboot system" -> listOf("reboot")
     "Reboot recovery" -> listOf("reboot", "recovery")
     "Reboot bootloader" -> listOf("reboot", "bootloader")
+    "Reboot fastbootd" -> listOf("reboot", "fastboot")
+    "Reboot sideload" -> listOf("reboot", "sideload")
+    "Sideload package" -> listOf("sideload", text(input("OTA package"), "OTA package"))
+    "Take screenshot" -> listOf("screenshot", pullDir)
+    "Enable TCP port 5555" -> listOf("tcpip", "5555")
     else -> throw IllegalArgumentException("$action is not supported")
 }
 
@@ -38,5 +52,12 @@ fun fastbootArgs(action: String, input: (String) -> String): List<String> = when
     "Reboot fastbootd" -> listOf("reboot", "fastboot")
     "Unlock bootloader" -> listOf("flashing", "unlock")
     "Lock bootloader" -> listOf("flashing", "lock")
+    "Continue boot" -> listOf("continue")
+    "Set active slot" -> listOf("set_active", need(input("Slot (a or b)").trim().lowercase(), "[ab]", "slot, a or b"))
+    "Create logical partition" -> listOf("create", partition(input("Partition name")), size(input("Size in bytes")))
+    "Resize logical partition" -> listOf("resize", partition(input("Partition name")), size(input("Size in bytes")))
+    "Delete logical partition" -> listOf("delete", partition(input("Partition name")))
+    "Read all variables" -> listOf("getvars")
+    "Send command" -> listOf("raw", wire(text(input("Fastboot command"), "command")))
     else -> throw IllegalArgumentException("$action is not supported")
 }

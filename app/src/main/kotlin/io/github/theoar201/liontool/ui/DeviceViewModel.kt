@@ -111,7 +111,7 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
     fun confirm() { val p = pending ?: return; pending = null; launch(false) { execute(p) } }
 
     private suspend fun execute(p: Pending) {
-        cancellable = p.action in listOf("Run command", "List packages", "Start logcat", "Read properties")
+        cancellable = p.action in listOf("Run command", "List packages", "Start logcat", "Read properties", "Read all variables")
         if (p.action == "Run command") history.add(0, p.args.last())
         output = "Running: ${p.action}"
         val seconds = if (cancellable) 60L else 900L

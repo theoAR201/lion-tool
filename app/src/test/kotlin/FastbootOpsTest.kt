@@ -1,6 +1,7 @@
 import io.github.rhythmcache.fastboot.FastbootTransport
 import io.github.theoar201.liontool.backend.nonroot.fastbootOp
 import io.github.theoar201.liontool.backend.nonroot.abortOnCancel
+import io.github.theoar201.liontool.backend.fastbootArgs
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -29,5 +30,14 @@ class FastbootOpsTest {
         val t = Fake("FAILlocked")
         assertThrows(Exception::class.java) { runBlocking { fastbootOp(t, listOf("erase", "boot")) {} } }
         assertEquals(1, t.sent.size)
+    }
+    @Test fun consoleUsesWireForm() = runBlocking {
+        val t = Fake("OKAYraven")
+        fastbootOp(t, fastbootArgs("Send command") { "fastboot getvar product" }) {}
+        assertEquals(listOf("getvar:product"), t.sent)
+    }
+    @Test fun slotIsValidated() {
+        assertEquals(listOf("set_active", "b"), fastbootArgs("Set active slot") { "B" })
+        assertThrows(IllegalArgumentException::class.java) { fastbootArgs("Set active slot") { "c" } }
     }
 }

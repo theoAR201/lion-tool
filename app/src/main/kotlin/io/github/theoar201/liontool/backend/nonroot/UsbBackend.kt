@@ -147,7 +147,8 @@ class UsbBackend(private val context: Context) {
                 "Model" to "ro.product.model", "Product" to "ro.product.name",
                 "Android version" to "ro.build.version.release", "SDK" to "ro.build.version.sdk",
                 "Build fingerprint" to "ro.build.fingerprint")
-                .associate { (label, prop) -> label to c.shell("getprop $prop").stdoutText.trim() }
+                .associate { (label, prop) -> label to runCatching { c.shell("getprop $prop").stdoutText.trim() }.getOrDefault("") }
+                .filterValues { it.isNotEmpty() }
         } else FastbootClient(fastboot(id)).use { c ->
             val v = c.getAllVars()
             listOf("Serial number" to "serialno", "Product" to "product", "Variant" to "variant",
@@ -179,6 +180,26 @@ class UsbBackend(private val context: Context) {
                     catch (e: Throwable) { part.delete(); throw e }
                     check(part.renameTo(target)) { "Cannot save ${target.name}" }
                     Result(0, "Saved to ${target.path}", "")
+                }
+                "sideload" -> {
+                    var done = 0f
+                    c.sideload.sideload(File(args[1])).collect { done = it.percentage }
+                    if (done >= 100f) Result(0, "Package sent. Check the device screen for the install result.", "")
+                    else Result(1, "", "Transfer ended at ${done.toInt()}%. Check the device screen.")
+                }
+                "screenshot" -> {
+                    val remote = "/data/local/tmp/liontool.png"
+                    val shot = shell("screencap -p $remote")
+                    if (!shot.ok) shot else {
+                        val target = File(args[1], "screenshot-${System.currentTimeMillis()}.png")
+                        try { target.outputStream().use { c.sync.pull(remote, it) } }
+                        catch (e: Throwable) { target.delete(); throw e }
+                        finally { runCatching { c.shell("rm $remote") } }
+                        Result(0, "Saved to ${target.path}", "")
+                    }
+                }
+                "tcpip" -> c.tcpip(args[1].toInt()).let {
+                    Result(if (it.startsWith("Error") || it.startsWith("Timeout")) 1 else 0, it, "")
                 }
                 "reboot" -> { c.open("reboot:" + args.getOrElse(1) { "" }).readToEnd(); Result(0, "Reboot requested", "") }
                 else -> error("${args[0]} is not supported")

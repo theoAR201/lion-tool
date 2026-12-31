@@ -1,10 +1,12 @@
 # Lion Tool
-An Android device servicing workstation with **ADB and Fastboot, no root needed** (ARM64 build). ADB and Fastboot work over USB OTG; wireless pairing still needs work. MediaTek, Qualcomm EDL, Samsung and Unisoc screens are still UI previews.
+An Android device servicing workstation with **ADB and Fastboot, no root needed** (ARM64 build). ADB and Fastboot over USB OTG are tested on hardware, except the features marked new below; wireless pairing still needs work. MediaTek, Qualcomm EDL, Samsung and Unisoc screens are still UI previews.
 
 ## ADB and Fastboot
 - No root: USB OTG through Android's USB permission, and wireless ADB by pairing code and IP:port.
 - ADB: device info, shell command, install, list and uninstall apps, push and pull files, logcat dump, reboot.
+- ADB, new: OTA sideload, screenshot, TCP port 5555, reboot to fastbootd or sideload.
 - Fastboot: device info, flash and erase partitions, boot an image once, reboot, lock and unlock the bootloader.
+- Fastboot, new: command console (`getvar`, `oem`, `flashing`), read all variables, set active slot, continue boot, logical partitions.
 
 To use: connect the target, open ADB or Fastboot, tap Refresh, select the device. For wireless ADB, pair with the pairing port and code, then connect with the connection port. See BACKENDS.md for limits.
 

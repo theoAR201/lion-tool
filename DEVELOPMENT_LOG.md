@@ -40,3 +40,4 @@
 - Removed root mode: one non-root backend, smaller APK. Firmware package flashing went with it.
 - Verification: unit tests and debug build in GitHub Actions. Signed release build not yet run. Hardware testing: none.
 - Later: USB OTG ADB and Fastboot reported working on hardware; wireless pairing needs work. Split the pair and connect fields; not yet retested.
+- Later: maintainer reported ADB and Fastboot fully tested. Added sideload, screenshot, TCP mode, slots, logical partitions and a Fastboot console; these are covered by CI build and partial unit tests only.

@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 ### Added
+- ADB sideload, screenshot, TCP mode, reboot to fastbootd and sideload.
+- Fastboot command console, read all variables, set active slot, continue boot, logical partitions.
 - ADB over USB and Wi-Fi, and Fastboot over USB, without root: device info, commands, confirmations, output.
 - Serial re-check before USB commands, cancel for read operations, attach and detach handling.
 - Fastboot lock state tab and reboot targets.

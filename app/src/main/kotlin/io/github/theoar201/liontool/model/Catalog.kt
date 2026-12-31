@@ -28,13 +28,19 @@ val sections = listOf(
         Tab("Apps", files("APK file") + Item.Input("Package name") + acts("Install app", "List packages") + risky("Uninstall package")),
         Tab("Files", files("Local file") + Item.Input("Remote path") + acts("Push file", "Pull file")),
         Tab("Logs", listOf(Item.Input("Logcat filter")) + acts("Start logcat", "Read properties")),
-        Tab("Reboot", acts("Reboot system", "Reboot recovery", "Reboot bootloader")))),
+        Tab("Sideload", files("OTA package") + risky("Sideload package")),
+        Tab("Tools", acts("Take screenshot") + risky("Enable TCP port 5555")),
+        Tab("Reboot", acts("Reboot system", "Reboot recovery", "Reboot bootloader", "Reboot fastbootd", "Reboot sideload")))),
     Section("Fastboot", listOf(
         device("Bootloader", "Active slot"),
         partitions().let { t -> t.copy(items = t.items.filter { it != Item.Action("Read partition") }) },
         Tab("Firmware", files("Boot image") + acts("Boot image once")),
         Tab("Reboot", acts("Reboot system", "Reboot bootloader", "Reboot recovery", "Reboot fastbootd")),
-        Tab("Lock state", risky("Unlock bootloader", "Lock bootloader")))),
+        Tab("Lock state", risky("Unlock bootloader", "Lock bootloader")),
+        Tab("Slots", listOf(Item.Input("Slot (a or b)")) + acts("Continue boot") + risky("Set active slot")),
+        Tab("Logical", listOf(Item.Input("Partition name"), Item.Input("Size in bytes")) +
+            risky("Create logical partition", "Resize logical partition", "Delete logical partition")),
+        Tab("Console", listOf(Item.Input("Fastboot command")) + acts("Read all variables") + risky("Send command")))),
     Section("MediaTek", listOf(
         device("Chipset"),
         Tab("Boot", info("BROM", "Preloader") + files("Download Agent") + acts("Connect")),

@@ -147,6 +147,7 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
                 "Reboot system" -> "Start Android normally"
                 "Reboot recovery" -> "Open the recovery menu"
                 "Reboot bootloader" -> "Enter bootloader mode"
+                "Reboot sideload" -> "Wait for an OTA package from this app"
                 else -> "Userspace fastboot for logical partitions"
             }
             Destination(a.label, detail, preview = live == null) { act(a) }
@@ -184,7 +185,9 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
     fun has(item: Item) = !vm.values[key(item)].isNullOrBlank()
     fun ready(action: String) = if (live != null && (device.busy || device.selected == null)) false else when (action) {
         "Write partition" -> fields.all { has(it) }
-        "Erase partition", "Uninstall package" -> fields.filterIsInstance<Item.Input>().all { has(it) }
+        "Erase partition", "Uninstall package", "Set active slot", "Send command",
+        "Create logical partition", "Resize logical partition" -> fields.filterIsInstance<Item.Input>().all { has(it) }
+        "Delete logical partition" -> has(fields.first())
         else -> fields.isEmpty() || fields.any { has(it) }
     }
     val safe = actions.filter { !it.destructive }

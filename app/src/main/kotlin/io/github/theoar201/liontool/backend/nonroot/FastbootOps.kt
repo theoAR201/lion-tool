@@ -25,6 +25,13 @@ suspend fun fastbootOp(transport: FastbootTransport, args: List<String>, log: (S
             "reboot" -> c.reboot(args.getOrNull(1)?.let { t -> FastbootClient.RebootTarget.entries.first { it.wire == t } }
                 ?: FastbootClient.RebootTarget.SYSTEM, log)
             "flashing" -> connection.rawCommand("flashing ${args[1]}", onInfo = log)
+            "continue" -> c.continueBoot(log)
+            "set_active" -> c.setActive(args[1], log)
+            "create" -> c.createLogicalPartition(args[1], args[2].toLong())
+            "resize" -> c.resizeLogicalPartition(args[1], args[2].toLong())
+            "delete" -> c.deleteLogicalPartition(args[1])
+            "getvars" -> c.getAllVars().forEach { (k, v) -> log("$k: $v") }
+            "raw" -> c.rawCommand(args[1], log).response.let { if (it.isNotBlank()) log(it) }
             else -> throw IllegalArgumentException("${args[0]} is not supported")
         }
     }
