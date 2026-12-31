@@ -6,7 +6,7 @@ import android.content.*
 import android.hardware.usb.*
 import androidx.core.content.ContextCompat
 import io.github.rhythmcache.adb.AdbClient
-import io.github.rhythmcache.adb.auth.FileKeyProvider
+import io.github.rhythmcache.adb.FileKeyProvider
 import io.github.rhythmcache.dioxamine.core.*
 import io.github.rhythmcache.fastboot.*
 import io.github.theoar201.liontool.backend.*
