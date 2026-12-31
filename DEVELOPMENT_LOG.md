@@ -63,3 +63,8 @@
 - Protocol behaviour checked against mtkclient f591dcf (read for reference, no code copied).
 - Verification: GitHub Actions passed `gradle :app:testDebugUnitTest :app:assembleDebug` on fc88a82. 21 of the unit tests were also run locally with kotlinc 2.4.10 (not the FastbootOps tests). Hardware testing: none.
 - Remaining: hardware test of Connect; DA protocol and partition operations, still not implemented.
+
+## 2027-01-01: Merged fix/mtk-connect into main
+- Fast-forwarded main from 4829451 with the MediaTek Connect fixes; updated README.md and THIRD_PARTY_LICENSES.md.
+- Workflow from now on: commit and push directly to main.
+- Build: see the GitHub Actions run for this commit. Hardware testing: none.

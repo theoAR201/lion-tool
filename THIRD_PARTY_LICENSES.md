@@ -39,6 +39,9 @@ full license texts and, where the upstream project provides one, a NOTICE file a
   Android USB Host technique (`UsbDeviceConnection` opened without root, claimed per interface) already used
   by this app's own ADB and Fastboot backends; see `backend/nonroot/MtkTransport.kt`.
 
+- **[mtkclient](https://github.com/bkerler/mtkclient)** (commit f591dcf) was read to check BROM/Preloader USB
+  behavior (interface choice, line setup, handshake, `GET_HW_CODE` reply). No code was copied or vendored.
+
 ## Proprietary files this app never bundles
 MediaTek's signed Download Agent (DA) and firehose-style loader files are MediaTek's and the device vendor's
 copyrighted, often cryptographically signed binaries. Lion Tool does not bundle, fetch, or generate one: the

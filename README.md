@@ -16,9 +16,9 @@ An Android device servicing workstation with **ADB, Fastboot and a MediaTek BROM
 See BACKENDS.md for limits.
 
 ## MediaTek
-No root: the same Android USB Host API (`UsbDeviceConnection`, no libusb, no JNI) already used for ADB and Fastboot, claiming the vendor-specific bulk interface BROM, Preloader and every MediaTek Download Agent expose.
+No root: the same Android USB Host API (`UsbDeviceConnection`, no libusb, no JNI) already used for ADB and Fastboot, claiming the CDC data interface of a BROM or Preloader device (vendor interface as fallback). Only MediaTek (0x0E8D) download-mode IDs are matched.
 
-- **Connect** (Boot tab): performs the public BROM/Preloader handshake and reads the hardware code (e.g. `0x0717`). Read-only, non-destructive, and works today — not yet confirmed on hardware.
+- **Connect** (Boot tab): performs the public BROM/Preloader handshake and reads the hardware code (e.g. `0x0717`). Read-only, non-destructive, and builds and passes unit tests; not yet confirmed on hardware.
 - **Download Agent** (Boot tab): a file picker for a DA you already have. Lion Tool never bundles one; MediaTek's signed DA is the chipset vendor's copyrighted file. See BACKENDS.md and THIRD_PARTY_LICENSES.md.
 - **Read/Write/Erase partition, Flash firmware:** accepted and validated (partition names, required files) but **not implemented yet**. These need the MediaTek Download Agent command protocol verified against real hardware before they're safe to ship; see BACKENDS.md.
 - Not included, by design: any BROM or Download Agent authentication bypass (what Penumbra calls Kamakiri, Carbonara and Heapbait). Those are memory-corruption and signature-forgery exploits; this project does not implement or adapt exploit code. On a device with Secure Boot/DAA enabled, Connect still reads the hardware code, but there is no path past an unauthorized DA handoff.
