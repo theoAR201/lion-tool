@@ -1,6 +1,7 @@
 # Changelog
 ## Unreleased
 ### Added
+- Device manager: live USB detection with mode, access request and a shortcut to the matching screen.
 - ADB sideload, TCP mode, reboot to fastbootd and sideload.
 - Fastboot command console, read all variables, set active slot, continue boot, logical partitions.
 - ADB over USB and Wi-Fi, and Fastboot over USB, without root: device info, commands, confirmations, output.

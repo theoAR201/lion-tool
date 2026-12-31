@@ -18,7 +18,7 @@ See BACKENDS.md for limits.
 ## Screens
 Dashboard, Device manager, ADB, Fastboot, MediaTek, Qualcomm EDL, Samsung, Unisoc, Operations, Settings.
 
-The Device manager screen does not detect devices yet; use Refresh on the ADB or Fastboot screen. Preview actions on the other protocol screens are logged in Operations. Destructive previews ask for confirmation by default.
+Device manager lists every USB device with its mode (ADB, Fastboot, MediaTek BROM or Preloader, Qualcomm EDL, Samsung or Unisoc download), asks for access and opens the matching screen. It only detects; it sends nothing to the device. Preview actions on the other protocol screens are logged in Operations. Destructive previews ask for confirmation by default.
 
 ## Stack and build
 Kotlin 2.4.10, Jetpack Compose, Material 3. With JDK 17, Android SDK 35 and Gradle 8.9: `gradle :app:testDebugUnitTest :app:assembleDebug`. GitHub Actions runs both and uploads the debug APK as the `apk` artifact.

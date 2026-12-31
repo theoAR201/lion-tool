@@ -87,6 +87,7 @@ fun LionApp(vm: LionViewModel = viewModel()) = LionTheme(vm.dark) {
                                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 when (section.title) {
                                     "Dashboard" -> Dashboard(vm)
+                                    "Device manager" -> DeviceManager(vm)
                                     "Operations" -> Operations(vm)
                                     "Settings" -> Settings(vm)
                                     else -> Tool(vm, index, current) { pending = it }
@@ -137,8 +138,6 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
     }
     if (live == null) StatusChip("No device. Preview only, nothing is sent.")
     else DevicePanel(device)
-    if (section.title == "Device manager") EmptyState("No devices found",
-        "Device detection is not built yet, so a connected phone will not appear here.")
     if (live == null && stages(section.title).isNotEmpty()) Stages(stages(section.title))
     val name = section.tabs[tab].title
     if (name == "Reboot") {

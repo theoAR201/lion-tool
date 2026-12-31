@@ -42,3 +42,4 @@
 - Later: USB OTG ADB and Fastboot reported working on hardware; wireless pairing needs work. Split the pair and connect fields; not yet retested.
 - Later: maintainer reported ADB and Fastboot fully tested. Added sideload, screenshot, TCP mode, slots, logical partitions and a Fastboot console; these are covered by CI build and partial unit tests only.
 - Later: simplified the ADB and Fastboot screens and removed screenshot. UI not yet checked on a device. scrcpy-style mirroring is wanted later.
+- Later: added Device manager detection. CI only; not yet checked with a connected device.

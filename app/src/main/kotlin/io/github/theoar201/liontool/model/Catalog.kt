@@ -21,7 +21,7 @@ private fun partitions() = Tab("Partitions", listOf(Item.Input("Partition name")
 
 val sections = listOf(
     Section("Dashboard", emptyList()),
-    Section("Device manager", listOf(Tab("Devices", info("Connection", "USB permission", "Root") + acts("Scan for devices")))),
+    Section("Device manager", emptyList()),
     Section("ADB", listOf(
         device("Android version"),
         Tab("Shell", listOf(Item.Input("Command")) + acts("Run command")),
