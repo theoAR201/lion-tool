@@ -4,11 +4,14 @@ package io.github.theoar201.liontool.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -34,10 +37,10 @@ fun Readout(label: String, value: String = "Not available", modifier: Modifier =
 }
 
 @Composable
-fun ReadoutGrid(items: List<Pair<String, String>>) = items.chunked(2).forEach { row ->
+fun ReadoutGrid(items: List<Pair<String, String>>) = items.chunked(if (LocalDensity.current.fontScale > 1.3f) 1 else 2).forEach { row ->
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
         row.forEach { Readout(it.first, it.second, Modifier.weight(1f)) }
-        if (row.size == 1) Spacer(Modifier.weight(1f))
+        if (row.size == 1 && LocalDensity.current.fontScale <= 1.3f) Spacer(Modifier.weight(1f))
     }
 }
 
@@ -62,7 +65,7 @@ fun Stages(steps: List<String>) = Row(Modifier.fillMaxWidth(), horizontalArrange
 }
 
 @Composable
-fun FileSelector(label: String, selected: String?, onPick: (String) -> Unit) {
+fun FileSelector(label: String, selected: String?, onPick: (String) -> Unit, badge: String? = null, hint: String? = null) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { onPick(it.lastPathSegment?.substringAfterLast('/') ?: "Selected file") }
     }
@@ -70,13 +73,42 @@ fun FileSelector(label: String, selected: String?, onPick: (String) -> Unit) {
         color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = Space.s),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            badge?.let {
+                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer) {
+                    Text(it, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
+                }
+            }
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.titleSmall)
-                Text(selected ?: "No file chosen", style = MaterialTheme.typography.bodySmall,
+                Text(selected ?: hint ?: "No file chosen", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(if (selected == null) "Choose" else "Change", color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge)
         }
+    }
+}
+
+/** Terminal-style area for shell and log tabs. It only echoes what was typed. */
+@Composable
+fun Console(prompt: String) = Surface(Modifier.fillMaxWidth().heightIn(min = 180.dp), shape = MaterialTheme.shapes.small,
+    color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        Text("$ $prompt", fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary)
+        Text("No output. Nothing runs in this preview.", fontFamily = FontFamily.Monospace,
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A reboot target: where the device goes, shown as one tappable row. */
+@Composable
+fun Destination(title: String, detail: String, onClick: () -> Unit) = Surface(onClick, Modifier.fillMaxWidth(),
+    shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+    Row(Modifier.heightIn(min = 72.dp).padding(Space.m), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(detail, style = MaterialTheme.typography.bodySmall)
+        }
+        Text("Preview", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
     }
 }

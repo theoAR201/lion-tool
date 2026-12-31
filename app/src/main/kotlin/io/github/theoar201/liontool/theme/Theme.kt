@@ -24,6 +24,11 @@ private val Dark = darkColorScheme(
 )
 private val Light = lightColorScheme(
     primary = Color(0xFF735000), primaryContainer = Color(0xFFFFDF9E), onPrimaryContainer = Color(0xFF261A00),
+    secondaryContainer = Color(0xFFE7E2D8), onSecondaryContainer = Color(0xFF1C1B17),
+    background = Color(0xFFF8F9FB), surface = Color(0xFFF8F9FB),
+    surfaceContainerLow = Color(0xFFF1F3F6), surfaceContainer = Color(0xFFEBEEF2),
+    surfaceContainerHigh = Color(0xFFE2E6EC), surfaceContainerHighest = Color(0xFFD9DEE5),
+    onSurface = Color(0xFF181C22), onSurfaceVariant = Color(0xFF454D59), outlineVariant = Color(0xFFC3C9D2),
 )
 
 private val base = Typography()

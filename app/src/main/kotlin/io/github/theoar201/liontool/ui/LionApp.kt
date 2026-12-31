@@ -14,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -106,17 +107,44 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
     fun key(item: Item) = "$index/$tab/$item"
     StatusChip("No device. Preview only, nothing is sent.")
     if (stages(section.title).isNotEmpty()) Stages(stages(section.title))
+    val name = section.tabs[tab].title
+    if (name == "Reboot") {
+        items.filterIsInstance<Item.Action>().forEach { a ->
+            val detail = when (a.label) {
+                "Reboot system" -> "Start Android normally"
+                "Reboot recovery" -> "Open the recovery menu"
+                "Reboot bootloader" -> "Enter bootloader mode"
+                else -> "Userspace fastboot for logical partitions"
+            }
+            Destination(a.label, detail) { vm.preview(section.title + ": " + a.label) }
+        }
+        return
+    }
+    val slots = section.title == "Samsung" && name == "Flash"
     val info = items.filterIsInstance<Item.Info>()
     if (info.isNotEmpty()) Panel("Device information") { ReadoutGrid(info.map { it.label to "Not available" }) }
     val fields = items.filter { it is Item.Input || it is Item.FilePick }
-    if (fields.isNotEmpty()) Panel(if (fields.any { it is Item.FilePick }) "Files and parameters" else "Parameters") {
+    if (fields.isNotEmpty()) Panel(if (slots) "Firmware slots, ${fields.count { !vm.values[key(it)].isNullOrBlank() }} of ${fields.size} filled"
+        else if (name == "Loaders") "Load order" else if (fields.any { it is Item.FilePick }) "Files and parameters" else "Parameters") {
         fields.forEach { item ->
             val k = key(item)
             if (item is Item.Input) OutlinedTextField(vm.values[k] ?: "", { vm.values[k] = it }, Modifier.fillMaxWidth(),
                 label = { Text(item.label) }, singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
-            else if (item is Item.FilePick) FileSelector(item.label, vm.values[k]) { vm.values[k] = it }
+            else if (item is Item.FilePick) FileSelector(item.label, vm.values[k], { vm.values[k] = it },
+                badge = if (slots) item.label else if (name == "Loaders") "${fields.indexOf(item) + 1}" else null,
+                hint = if (!slots) null else when (item.label) {
+                    "BL" -> "Bootloader"
+                    "AP" -> "System and recovery"
+                    "CP" -> "Modem"
+                    "CSC" -> "Region files, wipes data"
+                    else -> "Region files, keeps data"
+                })
         }
+    }
+    if (name == "Shell" || name == "Logs") {
+        val typed = fields.firstOrNull()?.let { vm.values[key(it)] }.orEmpty()
+        Console(if (name == "Logs") "logcat $typed" else typed)
     }
     val actions = items.filterIsInstance<Item.Action>()
     val filled = fields.any { !vm.values[key(it)].isNullOrBlank() }
@@ -150,7 +178,7 @@ private fun Dashboard(vm: LionViewModel) {
     }
     Text("Service modes", style = MaterialTheme.typography.titleMedium)
     BoxWithConstraints {
-        val columns = if (maxWidth < 340.dp) 1 else if (maxWidth < 600.dp) 2 else 3
+        val columns = if (maxWidth < 340.dp || LocalDensity.current.fontScale > 1.3f) 1 else if (maxWidth < 600.dp) 2 else 3
         Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
             (1..7).chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
