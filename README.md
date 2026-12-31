@@ -6,7 +6,7 @@ Dashboard, Device manager, ADB, Fastboot, MediaTek, Qualcomm EDL, Samsung, Uniso
 
 ## Stack and build
 Kotlin, Jetpack Compose, Material 3. With JDK 17, Android SDK 35 and Gradle 8.9: `gradle :app:assembleDebug`.
-Not yet built or tested. No screenshots yet.
+The debug APK builds in GitHub Actions. Not yet tested on a device, and there are no automated tests or screenshots yet.
 
 ## Planned integrations (none is integrated)
 - ADB/Fastboot: https://github.com/lzhiyong/android-sdk-tools
