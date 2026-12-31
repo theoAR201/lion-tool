@@ -10,12 +10,23 @@ import androidx.lifecycle.viewModelScope
 import io.github.theoar201.liontool.BuildConfig
 import io.github.theoar201.liontool.backend.*
 import java.io.File
+import io.github.theoar201.liontool.backend.nonroot.UsbBackend
 import kotlinx.coroutines.*
 
-data class Pending(val tool: String, val action: String, val serial: String, val args: List<String>, val summary: String)
+data class Pending(val tool: String, val action: String, val serial: String, val args: List<String>, val summary: String, val root: Boolean)
 
 class DeviceViewModel(app: Application) : AndroidViewModel(app) {
     private val exec = Executor()
+    private val usb = UsbBackend(app)
+    var root by mutableStateOf(false); private set
+    fun useRoot(value: Boolean) {
+        if (busy) return
+        root = value; devices = emptyList(); selected = null; info = emptyMap(); output = ""; pending = null
+    }
+    fun wireless(address: String, code: String) = launch(true) {
+        if (code.isBlank()) { usb.connectWireless(address.trim()); devices = usb.devices("adb"); output = "Connected. Select the device." }
+        else { usb.pair(address.trim(), code.trim()); output = "Paired. Now connect using the connection port." }
+    }
     var tool by mutableStateOf("")
     var devices by mutableStateOf(emptyList<Device>()); private set
     var selected by mutableStateOf<String?>(null); private set
@@ -58,6 +69,13 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refresh() = launch(true) {
         info = emptyMap()
+        if (!root) {
+            devices = usb.devices(tool)
+            selected = devices.firstOrNull { it.serial == selected }?.serial ?: devices.singleOrNull()?.serial
+            output = if (devices.isEmpty()) "No devices found" else ""
+            loadInfo()
+            return@launch
+        }
         val r = call(tool, listOf("devices"), 20)
         devices = if (r.ok) parseDevices(r.out) else emptyList()
         selected = devices.firstOrNull { it.serial == selected }?.serial ?: devices.singleOrNull()?.serial
@@ -71,6 +89,11 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
         val d = devices.firstOrNull { it.serial == selected } ?: return
         val base = mapOf("Connection" to d.state, "Serial number" to d.serial)
         info = base
+        if (!root) {
+            info = mapOf("Connection" to d.state) + usb.info(tool, d.serial)
+            devices = devices.map { if (it.serial == d.serial && it.state == "permission needed") it.copy(state = "usb") else it }
+            return
+        }
         if (tool == "adb" && d.state == "device") {
             val keys = listOf("Manufacturer" to "ro.product.manufacturer", "Model" to "ro.product.model",
                 "Product" to "ro.product.name", "Android version" to "ro.build.version.release",
@@ -105,7 +128,7 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
             val input = { label: String -> paths[label] ?: fields[label].orEmpty() }
             val pull = getApplication<Application>().getExternalFilesDir(null)!!.path
             val args = if (tool == "adb") adbArgs(action, input, pull) else fastbootArgs(action, input)
-            val p = Pending(tool, action, serial, args, args.joinToString(" ") { it.substringAfterLast("/picked/") })
+            val p = Pending(tool, action, serial, args, args.joinToString(" ") { it.substringAfterLast("/picked/") }, root)
             if (destructive) pending = p else execute(p)
         }
     }
@@ -117,7 +140,8 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
         if (p.action == "Run command") history.add(0, p.args.last())
         output = "Running: ${p.action}"
         val seconds = if (cancellable) 60L else 900L
-        val r = call(p.tool, listOf("-s", p.serial) + p.args, seconds)
+        val r = if (p.root) call(p.tool, listOf("-s", p.serial) + p.args, seconds)
+            else withTimeoutOrNull(seconds * 1000) { usb.run(p.tool, p.serial, p.args) } ?: Result(124, "", "")
         output = (if (r.ok) "Done (exit 0)" else if (r.code == 124) "Timed out" else "Failed (exit ${r.code})") + "\n" + r.text
     }
 }

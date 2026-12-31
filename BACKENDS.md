@@ -11,3 +11,7 @@ ADB and Fastboot run the static ARM64 binaries from lzhiyong/android-sdk-tools 3
 
 ## Later backends
 Add a command builder in `backend/` and reuse `Executor` and `verifyBinary`.
+
+## Standard (non-root) provider
+USB Host and wireless ADB via vendored adb-kt and fastboot-kt (`third_party/`, commit in each `COMMIT` file). Default mode; never calls `su`. Root mode is unchanged. The mode is stored with a pending operation, and there is no fallback between providers.
+Not supported in Standard mode: firmware package (`fastboot update`), mDNS discovery, interactive shell, live logcat. Not tested on hardware.
