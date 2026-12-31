@@ -19,3 +19,9 @@
 - UI only; no backend or device code.
 - Not run on a device or emulator. Build status: see the GitHub Actions run for this commit.
 - Outstanding: settings and history are not persisted; no tests or screenshots; drawer has no icons; protocol screens keep their existing layouts.
+
+## 2027-01-01: ADB and Fastboot backend
+- Created: backend/Core.kt, backend/Commands.kt, ui/DeviceViewModel.kt, BackendTest.kt, BACKENDS.md.
+- Modified: build.gradle.kts, build.yml, Catalog.kt, Components.kt, LionApp.kt, docs.
+- Decision: root mode, because rootless USB needs native descriptor passing.
+- Tests: JVM unit tests in CI (result in the Actions run). Hardware testing: none.

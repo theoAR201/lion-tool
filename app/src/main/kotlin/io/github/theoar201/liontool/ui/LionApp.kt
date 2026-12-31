@@ -124,8 +124,19 @@ private fun stages(title: String) = when (title) {
 private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> Unit) {
     val section = sections[index]
     val items = section.tabs[tab].items
+    val device: DeviceViewModel = viewModel(key = "backend-" + section.title)
+    val live = when (section.title) { "ADB" -> "adb"; "Fastboot" -> "fastboot"; else -> null }
+    live?.let { device.tool = it }
     fun key(item: Item) = "$index/$tab/$item"
-    StatusChip("No device. Preview only, nothing is sent.")
+    fun act(a: Item.Action) {
+        if (live == null) { vm.preview(section.title + ": " + a.label); return }
+        val text = items.filterIsInstance<Item.Input>().associate { it.label to vm.values[key(it)].orEmpty() }
+        val files = items.filterIsInstance<Item.FilePick>()
+            .mapNotNull { f -> device.uris[key(f)]?.let { f.label to it } }.toMap()
+        device.request(a.label, a.destructive, text, files)
+    }
+    if (live == null) StatusChip("No device. Preview only, nothing is sent.")
+    else DevicePanel(device)
     if (section.title == "Device manager") EmptyState("No devices found",
         "Device detection is not built yet, so a connected phone will not appear here.")
     if (stages(section.title).isNotEmpty()) Stages(stages(section.title))
@@ -138,13 +149,13 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
                 "Reboot bootloader" -> "Enter bootloader mode"
                 else -> "Userspace fastboot for logical partitions"
             }
-            Destination(a.label, detail) { vm.preview(section.title + ": " + a.label) }
+            Destination(a.label, detail) { act(a) }
         }
         return
     }
     val slots = section.title == "Samsung" && name == "Flash"
     val info = items.filterIsInstance<Item.Info>()
-    if (info.isNotEmpty()) Panel("Device information") { ReadoutGrid(info.map { it.label to "Not available" }) }
+    if (info.isNotEmpty()) Panel("Device information") { ReadoutGrid(info.map { it.label to (device.info[it.label]?.takeIf { live != null } ?: "Not available") }) }
     val fields = items.filter { it is Item.Input || it is Item.FilePick }
     if (fields.isNotEmpty()) Panel(if (slots) "Firmware slots, ${fields.count { !vm.values[key(it)].isNullOrBlank() }} of ${fields.size} filled"
         else if (name == "Loaders") "Load order" else if (fields.any { it is Item.FilePick }) "Files and parameters" else "Parameters") {
@@ -154,6 +165,7 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
                 label = { Text(item.label) }, singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
             else if (item is Item.FilePick) FileSelector(item.label, vm.values[k], { vm.values[k] = it },
+                onUri = { u -> if (u == null) device.uris.remove(key(item)) else device.uris[key(item)] = u },
                 badge = if (slots) item.label else if (name == "Loaders") "${fields.indexOf(item) + 1}" else null,
                 hint = if (!slots) null else when (item.label) {
                     "BL" -> "Bootloader"
@@ -164,34 +176,66 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
                 })
         }
     }
-    if (name == "Shell" || name == "Logs") {
+    if (live == null && (name == "Shell" || name == "Logs")) {
         val typed = fields.firstOrNull()?.let { vm.values[key(it)] }.orEmpty()
         Console(if (name == "Logs") "logcat $typed" else typed)
     }
     val actions = items.filterIsInstance<Item.Action>()
     fun has(item: Item) = !vm.values[key(item)].isNullOrBlank()
-    fun ready(action: String) = when (action) {
+    fun ready(action: String) = if (live != null && (device.busy || device.selected == null)) false else when (action) {
         "Write partition" -> fields.all { has(it) }
         "Erase partition", "Uninstall package" -> fields.filterIsInstance<Item.Input>().all { has(it) }
-        else -> fields.any { has(it) }
+        else -> fields.isEmpty() || fields.any { has(it) }
     }
     val safe = actions.filter { !it.destructive }
     safe.forEachIndexed { i, a ->
-        val run = { vm.preview(section.title + ": " + a.label); Unit }
+        val run = { act(a) }
         val mod = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        if (i == 0) Button(run, mod, shape = MaterialTheme.shapes.small) { Text("Preview: " + a.label) }
-        else FilledTonalButton(run, mod, shape = MaterialTheme.shapes.small) { Text("Preview: " + a.label) }
+        if (i == 0) Button(run, mod, shape = MaterialTheme.shapes.small) { Text(if (live == null) "Preview: " + a.label else a.label) }
+        else FilledTonalButton(run, mod, shape = MaterialTheme.shapes.small) { Text(if (live == null) "Preview: " + a.label else a.label) }
     }
     val risky = actions.filter { it.destructive }
     if (risky.isNotEmpty()) Panel("Changes device data") {
         if (risky.any { !ready(it.label) }) Text("Complete the required fields or files to enable.", style = MaterialTheme.typography.bodySmall)
         risky.forEach { a ->
             val name = section.title + ": " + a.label
-            OutlinedButton({ if (vm.confirmRisky) confirm(name) else vm.preview(name, true) },
+            OutlinedButton({ if (live != null) act(a) else if (vm.confirmRisky) confirm(name) else vm.preview(name, true) },
                 Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = ready(a.label), shape = MaterialTheme.shapes.small,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
-            ) { Text("Preview: " + a.label) }
+            ) { Text(if (live == null) "Preview: " + a.label else a.label) }
         }
+    }
+    if (live != null) {
+        if (name == "Shell" && device.history.isNotEmpty()) Panel("Command history") {
+            val field = items.filterIsInstance<Item.Input>().first()
+            device.history.distinct().take(5).forEach { c -> TextButton({ vm.values[key(field)] = c }) { Text(c) } }
+        }
+        if (device.output.isNotBlank()) Panel("Output") {
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(device.output.take(20_000), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton({ device.clear() }, enabled = !device.busy) { Text("Clear output") }
+        }
+    }
+}
+
+@Composable
+private fun DevicePanel(d: DeviceViewModel) {
+    Panel("Devices (root)") {
+        if (d.devices.isEmpty()) Text("No device listed. Connect over OTG, then refresh.")
+        d.devices.forEach { FilterChip(d.selected == it.serial, { d.select(it.serial) }, { Text(it.serial + ", " + it.state) }, enabled = !d.busy) }
+        if (d.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            Button({ d.refresh() }, enabled = !d.busy) { Text("Refresh") }
+            if (d.busy && d.cancellable) TextButton({ d.cancel() }) { Text("Cancel") }
+        }
+    }
+    d.pending?.let { p ->
+        AlertDialog({ d.pending = null },
+            title = { Text(p.action + "?") },
+            text = { Text("Device: ${p.serial}\nCommand: ${p.tool} ${p.summary}\n\nThis can erase data or stop the device from booting.") },
+            confirmButton = { TextButton({ d.confirm() }) { Text(p.action) } },
+            dismissButton = { TextButton({ d.pending = null }) { Text("Cancel") } })
     }
 }
 

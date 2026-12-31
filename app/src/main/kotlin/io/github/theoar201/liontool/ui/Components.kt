@@ -67,7 +67,8 @@ fun Stages(steps: List<String>) = Row(Modifier.fillMaxWidth(), horizontalArrange
 }
 
 @Composable
-fun FileSelector(label: String, selected: String?, onPick: (String) -> Unit, badge: String? = null, hint: String? = null) {
+fun FileSelector(label: String, selected: String?, onPick: (String) -> Unit, badge: String? = null, hint: String? = null,
+    onUri: (android.net.Uri?) -> Unit = {}) {
     val context = LocalContext.current
     val chosen = selected?.takeIf { it.isNotBlank() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -77,6 +78,7 @@ fun FileSelector(label: String, selected: String?, onPick: (String) -> Unit, bad
                     ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
             }.getOrNull()
             onPick(name ?: "Selected file")
+            onUri(it)
         }
     }
     Surface({ picker.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small,
@@ -93,7 +95,7 @@ fun FileSelector(label: String, selected: String?, onPick: (String) -> Unit, bad
                 Text(chosen ?: hint ?: "No file chosen", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (chosen != null) TextButton({ onPick("") }) { Text("Clear") }
+            if (chosen != null) TextButton({ onPick(""); onUri(null) }) { Text("Clear") }
             else Text("Choose", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         }
     }

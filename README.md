@@ -1,5 +1,5 @@
 # Lion Tool
-An Android device servicing workstation, currently a **UI preview**: it performs no device operations.
+An Android device servicing workstation, with **ADB and Fastboot on rooted ARM64 phones** (untested on hardware). Other protocols are UI previews. See BACKENDS.md.
 
 ## Screens
 Dashboard, Device manager, ADB, Fastboot, MediaTek, Qualcomm EDL, Samsung, Unisoc, Operations, Settings.

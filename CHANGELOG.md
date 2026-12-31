@@ -1,5 +1,9 @@
 # Changelog
 ## Unreleased
+### Backend
+- Real ADB and Fastboot through bundled SDK tools (root required); device list, info, commands, confirmations, output.
+- Added Fastboot lock state tab and reboot targets; removed Fastboot "Read partition".
+- Added unit tests.
 ### Added
 - Snackbar after each preview, with a shortcut to the history.
 - Destructive filter and clear-history confirmation in Operations.
