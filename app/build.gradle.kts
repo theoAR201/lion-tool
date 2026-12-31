@@ -13,6 +13,22 @@ android {
         buildConfigField("String", "ADB_SHA256", "\"6915225c313d93cc384b36694a776c41bd0824ec0ee13a46779e82bdbe24ce56\"")
         buildConfigField("String", "FASTBOOT_SHA256", "\"94b9c0eff5aa7f8ff6abab0a61dac0f37ed6edd9c69b23a2609966482047aaf9\"")
     }
+    // Keys come from CI secrets. Without them, debug uses the default key and release is unsigned.
+    signingConfigs {
+        System.getenv("DEBUG_KEYSTORE_FILE")?.let { path ->
+            getByName("debug") {
+                storeFile = file(path); keyAlias = "liontool-debug"
+                storePassword = System.getenv("DEBUG_KEYSTORE_PASSWORD"); keyPassword = System.getenv("DEBUG_KEY_PASSWORD")
+            }
+        }
+        System.getenv("RELEASE_KEYSTORE_FILE")?.let { path ->
+            create("release") {
+                storeFile = file(path); keyAlias = "liontool"
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD"); keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes { release { signingConfig = signingConfigs.findByName("release") } }
     sourceSets["main"].java.srcDirs("../third_party/adb-kt/main/kotlin", "../third_party/fastboot-kt/main/kotlin", "../third_party/dioxamine")
     sourceSets["main"].resources.srcDir("../third_party/adb-kt/main/resources")
     packaging { resources.excludes += "META-INF/versions/**" }
