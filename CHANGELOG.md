@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+### Removed
+- Root mode, the bundled SDK `adb`/`fastboot` binaries, and firmware package flashing.
 ### Added
 - Adaptive launcher icon with a themed (monochrome) layer.
 ### Changed

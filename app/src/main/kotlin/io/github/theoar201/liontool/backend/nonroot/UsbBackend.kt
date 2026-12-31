@@ -15,7 +15,7 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
 
-/** Non-root provider. Opens a fresh connection per operation, so none can go stale. Never calls su. */
+/** ADB and Fastboot backend. Opens a fresh connection per operation, so none can go stale. Never calls su. */
 class UsbBackend(private val context: Context) {
     private val usb = context.getSystemService(Context.USB_SERVICE) as UsbManager
     private val keys = FileKeyProvider(File(context.filesDir, "adbkey"))

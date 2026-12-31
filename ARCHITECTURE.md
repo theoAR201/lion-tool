@@ -10,4 +10,4 @@ ADB and Fastboot have real backends; other protocols are UI previews.
 Back closes the drawer first, then returns to the Dashboard. Future execution logic should live outside `ui`, behind the ViewModel.
 
 ## Backend (ADB, Fastboot)
-`DeviceViewModel` holds live device state and calls `backend/`: `Commands.kt` (validation, arguments, parsing) and `Core.kt` (root process execution, verification). Standard mode uses `backend/nonroot/`: `UsbBackend.kt` (permission, discovery, attach/detach, sessions) and `FastbootOps.kt` (command mapping, cancel). It reuses the argument builders in `Commands.kt`, so both modes validate input the same way. Protocol code is vendored in `third_party/`. See BACKENDS.md.
+`DeviceViewModel` holds live device state and calls `backend/`: `Commands.kt` (validation, arguments) and `Core.kt` (shared types). `backend/nonroot/` has `UsbBackend.kt` (permission, discovery, attach/detach, sessions) and `FastbootOps.kt` (command mapping, cancel). Protocol code is vendored in `third_party/`. See BACKENDS.md.

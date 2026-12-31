@@ -32,7 +32,7 @@ val sections = listOf(
     Section("Fastboot", listOf(
         device("Bootloader", "Active slot"),
         partitions().let { t -> t.copy(items = t.items.filter { it != Item.Action("Read partition") }) },
-        Tab("Firmware", files("Boot image", "Firmware package") + acts("Boot image once") + risky("Flash firmware")),
+        Tab("Firmware", files("Boot image") + acts("Boot image once")),
         Tab("Reboot", acts("Reboot system", "Reboot bootloader", "Reboot recovery", "Reboot fastbootd")),
         Tab("Lock state", risky("Unlock bootloader", "Lock bootloader")))),
     Section("MediaTek", listOf(

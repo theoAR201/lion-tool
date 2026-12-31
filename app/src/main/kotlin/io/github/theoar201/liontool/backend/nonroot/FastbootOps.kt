@@ -25,7 +25,7 @@ suspend fun fastbootOp(transport: FastbootTransport, args: List<String>, log: (S
             "reboot" -> c.reboot(args.getOrNull(1)?.let { t -> FastbootClient.RebootTarget.entries.first { it.wire == t } }
                 ?: FastbootClient.RebootTarget.SYSTEM, log)
             "flashing" -> connection.rawCommand("flashing ${args[1]}", onInfo = log)
-            else -> throw IllegalArgumentException("${args[0]} is only available in root mode")
+            else -> throw IllegalArgumentException("${args[0]} is not supported")
         }
     }
 }

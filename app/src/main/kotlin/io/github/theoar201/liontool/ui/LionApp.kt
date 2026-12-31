@@ -221,12 +221,8 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
 
 @Composable
 private fun DevicePanel(d: DeviceViewModel) {
-    Panel(if (d.root) "Devices (root)" else "Devices (no root)") {
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            FilterChip(!d.root, { d.useRoot(false) }, { Text("Standard") }, enabled = !d.busy)
-            FilterChip(d.root, { d.useRoot(true) }, { Text("Root") }, enabled = !d.busy)
-        }
-        if (!d.root && d.tool == "adb") {
+    Panel("Devices") {
+        if (d.tool == "adb") {
             var address by remember { mutableStateOf("") }
             var code by remember { mutableStateOf("") }
             OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("Wireless IP:port") }, singleLine = true)
@@ -256,7 +252,7 @@ private fun Dashboard(vm: LionViewModel) {
         StatusChip("Disconnected")
         Text("No device connected", style = MaterialTheme.typography.headlineSmall)
         ReadoutGrid(listOf("Model" to "Not available", "Mode" to "Not available",
-            "Root access" to "Not checked", "App" to "0.1.0"))
+            "App" to "0.1.0"))
         Button({ vm.section = 1 }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
             shape = MaterialTheme.shapes.small) { Text("Open device manager") }
     }

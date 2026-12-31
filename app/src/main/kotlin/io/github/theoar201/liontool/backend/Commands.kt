@@ -3,17 +3,6 @@ package io.github.theoar201.liontool.backend
 
 data class Device(val serial: String, val state: String)
 
-fun parseDevices(text: String) = text.lines().mapNotNull {
-    Regex("""^([A-Za-z0-9._:-]+)\s+(device|unauthorized|offline|recovery|sideload|fastboot|fastbootd|no permissions.*)$""")
-        .find(it.trim())?.destructured?.let { (s, state) -> Device(s, state) }
-}
-
-fun parseVars(text: String): Map<String, String> = text.lines().mapNotNull {
-    val line = it.removePrefix("(bootloader) ").trim()
-    val i = line.lastIndexOf(':')
-    if (i <= 0 || line.startsWith("Finished")) null else line.take(i).trim() to line.drop(i + 1).trim()
-}.toMap()
-
 private fun need(value: String, pattern: String, what: String): String {
     require(Regex(pattern).matches(value)) { "Enter a valid $what" }
     return value
@@ -43,7 +32,6 @@ fun fastbootArgs(action: String, input: (String) -> String): List<String> = when
     "Write partition" -> listOf("flash", partition(input("Partition name")), text(input("Image"), "image file"))
     "Erase partition" -> listOf("erase", partition(input("Partition name")))
     "Boot image once" -> listOf("boot", text(input("Boot image"), "boot image"))
-    "Flash firmware" -> listOf("update", text(input("Firmware package"), "firmware package"))
     "Reboot system" -> listOf("reboot")
     "Reboot bootloader" -> listOf("reboot", "bootloader")
     "Reboot recovery" -> listOf("reboot", "recovery")
