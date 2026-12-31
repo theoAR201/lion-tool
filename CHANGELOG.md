@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 ### Added
+- MediaTek backend: non-root BROM/Preloader handshake and hardware-code read (`Connect`), a scatter file parser, and input validation for the partition and firmware actions. Partition read/write/erase and firmware flashing are validated but not yet executed; see BACKENDS.md. No root fallback: Lion Tool has no root backend to fall back to (root mode was removed earlier; see below).
+- THIRD_PARTY_LICENSES.md: attribution for vendored and referenced third-party projects, including why Penumbra is referenced (not vendored) and why RaffXLink-android was evaluated and not used.
 - Read details in Device manager, and a live Dashboard with model, mode, serial and app version.
 - Device manager: live USB detection with mode, access request and a shortcut to the matching screen.
 - ADB sideload, TCP mode, reboot to fastbootd and sideload.
@@ -15,6 +17,7 @@
 - Clear button on file selectors, dashboard button to Device manager, "View all" on recent activity.
 
 ### Changed
+- MediaTek is no longer a pure UI preview: `Connect` is live (non-root USB, same technique as ADB/Fastboot). Its other actions remain previews in effect, since the backend declines to execute them until the DA protocol is verified.
 - ADB and Fastboot: the device picker collapses to one card when connected; wireless options are hidden until needed.
 - Merged the Fastboot slot and lock tabs; moved TCP mode to the connected card.
 - Wireless ADB has separate pair and connect steps.

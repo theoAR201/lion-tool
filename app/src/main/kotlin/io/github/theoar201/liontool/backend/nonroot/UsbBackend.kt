@@ -66,13 +66,21 @@ class UsbBackend(private val context: Context) {
 
     private companion object { val inUse = Mutex() }
 
-    private fun match(d: UsbDevice, tool: String) =
-        if (tool == "adb") UsbPacketTransport.findAdbInterface(d) else UsbFastbootTransport.findFastbootInterface(d)
+    private fun match(d: UsbDevice, tool: String) = when (tool) {
+        "adb" -> UsbPacketTransport.findAdbInterface(d)
+        "fastboot" -> UsbFastbootTransport.findFastbootInterface(d)
+        "mtk" -> MtkTransport.findMtkInterface(d)
+        else -> null
+    }
 
     fun devices(tool: String): List<Device> =
         usb.deviceList.values.filter { match(it, tool) != null }.map {
             Device(it.deviceName, if (usb.hasPermission(it)) "usb" else "permission needed")
         } + if (tool == "adb") wireless.map { Device(it, "wireless") } else emptyList()
+
+    /** Last "Connect" result per device name, for the MediaTek Device tab. Unlike ADB/Fastboot info, this isn't
+     *  re-read automatically: BROM/Preloader have no properties to read until Connect has run. */
+    val mtkInfo = mutableMapOf<String, MtkInfo>()
 
     private suspend fun permit(d: UsbDevice) {
         if (usb.hasPermission(d)) return
@@ -145,8 +153,20 @@ class UsbBackend(private val context: Context) {
         return t
     }
 
+    private suspend fun mtk(id: String, expected: String? = null): MtkTransport {
+        val l = link(id, "mtk", expected)
+        val t = MtkTransport(l.c, l.i, l.input, l.output)
+        abort = { t.close() }
+        return t
+    }
+
     suspend fun info(tool: String, id: String): Map<String, String> = withContext(Dispatchers.IO) { session(id) {
-        if (tool == "adb") adb(id).use { c ->
+        if (tool == "mtk") {
+            val i = mtkInfo[id]
+            if (i == null) mapOf("Model" to "Not connected yet. Tap Connect on the Boot tab.")
+            else mapOf("Model" to i.mode) + (i.hwCodeHex?.let { mapOf("Chipset" to it) } ?: emptyMap()) +
+                mapOf("Download Agent" to if (i.daLoaded) "Loaded" else "Not loaded")
+        } else if (tool == "adb") adb(id).use { c ->
             listOf("Serial number" to "ro.serialno", "Manufacturer" to "ro.product.manufacturer",
                 "Model" to "ro.product.model", "Product" to "ro.product.name",
                 "Android version" to "ro.build.version.release", "SDK" to "ro.build.version.sdk",
@@ -169,7 +189,8 @@ class UsbBackend(private val context: Context) {
             val log = StringBuilder()
             fastbootOp(fastboot(id, expected), args) { log.appendLine(it) }
             Result(0, log.toString(), "")
-        } else adb(id, expected).use { c ->
+        } else if (tool == "mtk") mtk(id, expected).use { t -> mtkOp(id, t, args) }
+        else adb(id, expected).use { c ->
             suspend fun shell(cmd: String) = c.shell(cmd).let { Result(it.exitCode, it.stdoutText, it.stderrText) }
             when (args[0]) {
                 "shell" -> shell(args.drop(1).joinToString(" "))
@@ -200,4 +221,27 @@ class UsbBackend(private val context: Context) {
             }
         }
 } }
+
+    /** "connect" performs the BROM/Preloader handshake and reports what answered: real, read-only, non-destructive.
+     *  The data-moving actions ("read", "write", "erase", "flash") are accepted by [mtkArgs] and validated, but
+     *  this backend does not execute them yet. See BACKENDS.md: doing so needs the MediaTek Download Agent command
+     *  protocol verified against real hardware first, because a wrong partition write there bricks a real device. */
+    private suspend fun mtkOp(id: String, t: MtkTransport, args: List<String>): Result = when (args[0]) {
+        "connect" -> {
+            val shook = t.handshake()
+            if (!shook) { mtkInfo.remove(id); Result(1, "", "No response to the BROM handshake. Reconnect the device over OTG while holding its download-mode key combo.") }
+            else {
+                val code = t.hwCode()
+                val mode = if (code != null) "BROM or Preloader" else "Unknown (handshake answered, GET_HW_CODE did not)"
+                mtkInfo[id] = MtkInfo(mode, code)
+                val da = args.getOrNull(1)
+                if (da == null) Result(0, "Connected. ${code?.let { "Hardware code 0x%04X.".format(it) } ?: ""}".trim(), "")
+                else Result(1, "", "Connected (hardware code ${code?.let { "0x%04X".format(it) } ?: "unknown"}), " +
+                    "but sending a Download Agent and the data-mode commands after it are not implemented yet. See BACKENDS.md.")
+            }
+        }
+        "read", "write", "erase", "flash" -> Result(1, "",
+            "Not implemented yet: ${args[0]} needs the MediaTek Download Agent command protocol, which has not been verified against hardware. See BACKENDS.md.")
+        else -> error("${args[0]} is not supported")
+    }
 }

@@ -105,7 +105,7 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
             val paths = withContext(Dispatchers.IO) { files.mapValues { copy(it.value) } }
             val input = { label: String -> paths[label] ?: fields[label].orEmpty() }
             val pull = getApplication<Application>().getExternalFilesDir(null)!!.path
-            val args = if (tool == "adb") adbArgs(action, input, pull) else fastbootArgs(action, input)
+            val args = when (tool) { "adb" -> adbArgs(action, input, pull); "mtk" -> mtkArgs(action, input); else -> fastbootArgs(action, input) }
             val p = Pending(tool, action, serial, args, args.joinToString(" ") { it.substringAfterLast("/picked/") })
             val target = usb.identify(serial)
             val checked = p.copy(label = target.first, usbSerial = target.second)

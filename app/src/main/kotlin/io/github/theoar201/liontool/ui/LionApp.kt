@@ -126,7 +126,7 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
     val section = sections[index]
     val items = section.tabs[tab].items
     val device: DeviceViewModel = viewModel(key = "backend-" + section.title)
-    val live = when (section.title) { "ADB" -> "adb"; "Fastboot" -> "fastboot"; else -> null }
+    val live = when (section.title) { "ADB" -> "adb"; "Fastboot" -> "fastboot"; "MediaTek" -> "mtk"; else -> null }
     live?.let { device.tool = it }
     fun key(item: Item) = "$index/$tab/$item"
     fun act(a: Item.Action) {
@@ -368,7 +368,11 @@ private fun Settings(vm: LionViewModel) {
         Toggle("Dark theme", vm.dark) { vm.dark = it }
         Toggle("Confirm destructive actions", vm.confirmRisky) { vm.confirmRisky = it }
     }
-    Panel("About") { ReadoutGrid(listOf("Version" to "0.1.0", "License" to "GPL-3.0-or-later")) }
+    Panel("About") {
+        ReadoutGrid(listOf("Version" to "0.1.0", "License" to "GPL-3.0-or-later"))
+        Text("Open-source credits and third-party licenses are in THIRD_PARTY_LICENSES.md in the repository.",
+            style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 @Composable

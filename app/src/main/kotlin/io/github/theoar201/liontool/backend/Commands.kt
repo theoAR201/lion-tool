@@ -41,6 +41,18 @@ fun adbArgs(action: String, input: (String) -> String, pullDir: String): List<St
     else -> throw IllegalArgumentException("$action is not supported")
 }
 
+/** Arguments for the MediaTek screen. [input] maps a field label to its text or local file path, as in [adbArgs].
+ *  Building the argument list validates its inputs even for actions the backend does not execute yet (see
+ *  BACKENDS.md), so a bad partition name or missing file is still caught before anything is attempted. */
+fun mtkArgs(action: String, input: (String) -> String): List<String> = when (action) {
+    "Connect" -> listOfNotNull("connect", input("Download Agent").takeIf { it.isNotBlank() })
+    "Read partition" -> listOf("read", partition(input("Partition name")))
+    "Write partition" -> listOf("write", partition(input("Partition name")), text(input("Image"), "image file"))
+    "Erase partition" -> listOf("erase", partition(input("Partition name")))
+    "Flash firmware" -> listOf("flash", text(input("Scatter file"), "scatter file"))
+    else -> throw IllegalArgumentException("$action is not supported")
+}
+
 fun fastbootArgs(action: String, input: (String) -> String): List<String> = when (action) {
     "Write partition" -> listOf("flash", partition(input("Partition name")), text(input("Image"), "image file"))
     "Erase partition" -> listOf("erase", partition(input("Partition name")))
