@@ -9,6 +9,8 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
-      - run: gradle :app:testDebugUnitTest :app:assembleDebug
+      - shell: bash
+        run: |
+          gradle :app:testDebugUnitTest :app:assembleDebug 2>&1 | tee build.log || { grep -E "^e: |What went wrong|^> |FAILED|Could not" -A1 build.log | head -40 | sed -z "s/\n/%0A/g; s/^/::error::/"; echo; exit 1; }
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: app/build/outputs/apk/debug/*.apk }
