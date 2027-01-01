@@ -5,7 +5,7 @@ package io.github.theoar201.liontool.model
 sealed interface Item {
     data class Info(val label: String) : Item
     data class Input(val label: String) : Item
-    data class FilePick(val label: String) : Item
+    data class FilePick(val label: String, val folder: Boolean = false) : Item
     data class Action(val label: String, val destructive: Boolean = false) : Item
 }
 data class Tab(val title: String, val items: List<Item>)
@@ -41,10 +41,14 @@ val sections = listOf(
             risky("Create logical partition", "Resize logical partition", "Delete logical partition")),
         Tab("Console", listOf(Item.Input("Fastboot command")) + acts("Read all variables") + risky("Send command")))),
     Section("MediaTek", listOf(
-        device("Chipset"),
-        Tab("Boot", info("BROM", "Preloader") + files("Download Agent") + acts("Connect")),
-        partitions(),
-        Tab("Firmware", files("Scatter file") + risky("Flash firmware")))),
+        device("Chipset", "HW subcode", "Download Agent", "Storage", "Partitions"),
+        Tab("Boot", info("BROM", "Preloader") + files("Download Agent", "Preloader", "Auth file") +
+            acts("Connect", "Enter DA mode")),
+        Tab("Partitions", listOf(Item.Input("Partition name")) + files("Image") +
+            acts("List partitions", "Read partition") + risky("Write partition", "Erase partition")),
+        Tab("Firmware", listOf(Item.FilePick("Firmware folder", folder = true)) + risky("Flash firmware")),
+        Tab("Restart", acts("Reboot to system", "Reboot to fastboot", "Reboot to Meta mode", "Reboot to test mode",
+            "Reboot to home screen", "Shutdown")))),
     Section("Qualcomm EDL", listOf(
         device("Sahara state"),
         Tab("Firehose", files("Programmer") + acts("Send programmer")),

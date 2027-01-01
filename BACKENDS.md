@@ -12,19 +12,20 @@ The console sends one command with no data transfer, so it cannot flash. Standar
 - Cancel is offered for read operations and closes the connection. Writes have no overall time limit; Fastboot waits up to 120 s per USB transfer.
 
 ## MediaTek
-No root: the same non-root Android USB Host technique as ADB and Fastboot (`UsbDeviceConnection.bulkTransfer` on an interface claimed with `claimInterface`), against the bulk endpoint pair of BROM/Preloader: the CDC data interface (class 0x0A), with a vendor interface (0xFF) as fallback. Only MediaTek (0x0E8D) download-mode product IDs are matched. No libusb, no JNI, no native code. Original Kotlin, written against MediaTek's publicly documented BROM/Preloader/DA protocol and Penumbra's published protocol documentation, not against Penumbra's (Rust, AGPL-3.0) source — see THIRD_PARTY_LICENSES.md.
+No root. Lion Tool ships `libpenumbra_da.so` (arm64-v8a), a JNI build of [Penumbra](https://github.com/shomykohai/penumbra) v2.0.0 (`penumbra-da`), built by CI in [penumbra-android-build](https://github.com/theoAR201/penumbra-android-build) from `penumbra-ffi/` (the library's own source is there too). The Kotlin side (`PenumbraHost` / `PenumbraMtkHost`) supplies the Android USB Host transport: bulk and control transfers through `UsbDeviceConnection` on the CDC data interface (class 0x0A, vendor interface 0xFF as fallback) of MediaTek download-mode devices (vendor `0x0E8D`).
 
 **Implemented:**
-- `Connect` (Boot tab): the public four-byte BROM/Preloader sync handshake, then `GET_HW_CODE` (0xFD). Read-only; reports the mode and hardware code, or a clear failure if nothing answers. This also runs if a Download Agent file is supplied, but see below.
+- `Connect` (Boot tab): opens the USB link, runs Penumbra's BROM/Preloader handshake and reports the mode, hardware code and sub-code. If a Download Agent file is chosen it is uploaded and DA mode entered right away; Preloader and Auth file are optional (`--pl`, `--auth`). Without a DA the connection stays in BROM/Preloader mode and `Enter DA mode` can be used later.
+- One session stays open between actions on the same USB link (the DA is resident, like SP Flash Tool / mtkclient). `Close` or unplugging ends it.
+- `List partitions`, `Read partition` (image saved to app storage `files/mtk/<name>.img`), `Write partition` (from a picked image file), `Erase partition`.
+- `Flash firmware`: pick a folder containing the scatter file and images; the scatter is parsed by Penumbra and every listed image is streamed to the device through the DA. The folder is read via Android's document provider (tree URI), so no copying and it works from SD cards. DA readback data is saved under `files/mtk/readback`.
+- `Restart` tab: `Reboot to system`, `fastboot`, `Meta mode`, `test mode`, `home screen`, and `Shutdown`. The session closes locally afterwards.
 
-**Not implemented, on purpose, for now:**
-- Sending a Download Agent to the device and the DA command session after it (`MtkOp` in `UsbBackend.kt` returns a clear "not implemented yet" for this). A wrong `SEND_DA`/`JUMP_DA` address, or a wrong DA command frame, can hang or brick a device, so this is not being shipped as a guess; it needs the exact command framing verified against a real device or an authoritative written spec, not inferred.
-- `Read partition`, `Write partition`, `Erase partition`, `Flash firmware`: accepted by `mtkArgs()` and fully input-validated (bad partition names and missing files are still rejected before anything is attempted), but the backend returns "not implemented yet" for all four. They depend on the DA session above.
-- Distinguishing BROM from Preloader mode: both answer the sync handshake and `GET_HW_CODE` identically from this transport's point of view; `Connect` reports "BROM or Preloader" rather than guessing which.
-- Any BROM or Download Agent authentication bypass: what Penumbra documents as the Kamakiri, Carbonara and Heapbait exploits (arbitrary code execution via a BROM USB-stack bug, memory corruption to skip a DA2 signature check, and a DA2 heap overflow, respectively). These are vulnerability exploits, not protocol implementation, and this project does not implement, adapt or explain them. In practice this means: on a device with Secure Boot/DAA enabled and no prior authorization, Connect still works (it only reads the hardware code), but there is no supported path to an unauthorized Download Agent handoff.
+**Not supported:**
+- Authentication exploits (Kamakiri, Carbonara, Heapbait) are disabled in the Penumbra build. On a device with Secure Boot / DAA enabled and no authorized DA, Connect still reports the hardware code, but there is no path to an unauthorized DA handoff.
+- USB detection currently matches MediaTek vendor `0x0E8D` only; Sony/LG/OPPO preloader vendors are not classified in the device list even though the protocol library knows their PIDs.
+- Reading a partition from the device works without root only while the DA is attached; files are written to app-specific storage, not Downloads.
 
-**Proprietary files:** MediaTek's signed DA and any vendor firehose-style loader are not bundled and never will be; the Boot tab's "Download Agent" field is a runtime file picker for one the user already has, the same pattern as the Firmware tab's scatter file and images.
+**Proprietary files:** MediaTek's signed DA and any vendor loader are not bundled; the Boot tab's fields are runtime pickers for files the user already has.
 
-**Scatter files:** `backend/MtkScatter.kt` parses the classic MediaTek text scatter format (partition name, file, start addresses, size, `is_download`) as plain data; nothing in a scatter file is ever executed. Unit tested; not yet exercised against a flash because `Flash firmware` itself is not implemented yet (above).
-
-The app builds and the unit tests pass in GitHub Actions. None of this has been run against real MediaTek hardware yet; `Connect` in particular needs that confirmation before it should be trusted the way the tested ADB/Fastboot paths are.
+The app builds and the unit tests pass in GitHub Actions. None of this has been run against real MediaTek hardware yet; treat flashing and erase as untested until verified on hardware.

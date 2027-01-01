@@ -41,16 +41,31 @@ fun adbArgs(action: String, input: (String) -> String, pullDir: String): List<St
     else -> throw IllegalArgumentException("$action is not supported")
 }
 
-/** Arguments for the MediaTek screen. [input] maps a field label to its text or local file path, as in [adbArgs].
- *  Building the argument list validates its inputs even for actions the backend does not execute yet (see
- *  BACKENDS.md), so a bad partition name or missing file is still caught before anything is attempted. */
-fun mtkArgs(action: String, input: (String) -> String): List<String> = when (action) {
-    "Connect" -> listOfNotNull("connect", input("Download Agent").takeIf { it.isNotBlank() })
-    "Read partition" -> listOf("read", partition(input("Partition name")))
-    "Write partition" -> listOf("write", partition(input("Partition name")), text(input("Image"), "image file"))
-    "Erase partition" -> listOf("erase", partition(input("Partition name")))
-    "Flash firmware" -> listOf("flash", text(input("Scatter file"), "scatter file"))
-    else -> throw IllegalArgumentException("$action is not supported")
+/** Arguments for the MediaTek screen. [input] maps a field label to its text or local file path (for the firmware
+ *  folder, a tree URI string), as in [adbArgs]. Inputs are validated here so a bad partition name or missing file is
+ *  caught before anything is sent to the device. */
+fun mtkArgs(action: String, input: (String) -> String): List<String> {
+    fun option(flag: String, label: String): List<String> {
+        val value = input(label)
+        return if (value.isBlank()) emptyList() else listOf(flag, value)
+    }
+    return when (action) {
+        "Connect" -> listOf("connect") + option("--da", "Download Agent") + option("--pl", "Preloader") +
+            option("--auth", "Auth file")
+        "Enter DA mode" -> listOf("enter-da")
+        "List partitions" -> listOf("partitions")
+        "Read partition" -> listOf("read", partition(input("Partition name")))
+        "Write partition" -> listOf("write", partition(input("Partition name")), text(input("Image"), "image file"))
+        "Erase partition" -> listOf("erase", partition(input("Partition name")))
+        "Flash firmware" -> listOf("flash", text(input("Firmware folder"), "firmware folder"))
+        "Reboot to system" -> listOf("reboot", "0")
+        "Reboot to fastboot" -> listOf("reboot", "1")
+        "Reboot to Meta mode" -> listOf("reboot", "2")
+        "Reboot to test mode" -> listOf("reboot", "3")
+        "Reboot to home screen" -> listOf("reboot", "4")
+        "Shutdown" -> listOf("shutdown")
+        else -> throw IllegalArgumentException("$action is not supported")
+    }
 }
 
 fun fastbootArgs(action: String, input: (String) -> String): List<String> = when (action) {

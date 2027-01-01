@@ -68,7 +68,7 @@ fun Stages(steps: List<String>) = Row(Modifier.fillMaxWidth(), horizontalArrange
 
 @Composable
 fun FileSelector(label: String, selected: String?, onPick: (String) -> Unit, badge: String? = null, hint: String? = null,
-    onUri: (android.net.Uri?) -> Unit = {}) {
+    folder: Boolean = false, onUri: (android.net.Uri?) -> Unit = {}) {
     val context = LocalContext.current
     val chosen = selected?.takeIf { it.isNotBlank() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -81,7 +81,16 @@ fun FileSelector(label: String, selected: String?, onPick: (String) -> Unit, bad
             onUri(it)
         }
     }
-    Surface({ picker.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small,
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let {
+            val name = runCatching {
+                android.provider.DocumentsContract.getTreeDocumentId(it).substringAfter(':').substringAfterLast('/')
+            }.getOrNull()?.ifBlank { null }
+            onPick(name ?: "Selected folder")
+            onUri(it)
+        }
+    }
+    Surface({ if (folder) folderPicker.launch(null) else picker.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = Space.s),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
@@ -92,7 +101,7 @@ fun FileSelector(label: String, selected: String?, onPick: (String) -> Unit, bad
             }
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.titleSmall)
-                Text(chosen ?: hint ?: "No file chosen", style = MaterialTheme.typography.bodySmall,
+                Text(chosen ?: hint ?: if (folder) "No folder chosen" else "No file chosen", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (chosen != null) TextButton({ onPick(""); onUri(null) }) { Text("Clear") }

@@ -68,3 +68,11 @@
 - Fast-forwarded main from 4829451 with the MediaTek Connect fixes; updated README.md and THIRD_PARTY_LICENSES.md.
 - Workflow from now on: commit and push directly to main.
 - Build: see the GitHub Actions run for this commit. Hardware testing: none.
+
+## 2027-01-01: MediaTek full backend via Penumbra JNI
+- Added `libpenumbra_da.so` (arm64-v8a) built in penumbra-android-build from Penumbra v2.0.0 plus penumbra-ffi and a C JNI bridge (compiled into the same .so, exported through Rust shims because rustc hides non-Rust cdylib symbols).
+- Added Kotlin bridge/transport: PenumbraNative, PenumbraHost, PenumbraPartition, PenumbraMtkHost (bulk/control transfers and file callbacks), MtkFileSource (tree URI or file path scatter/images).
+- Rewrote UsbBackend MediaTek actions to keep one Penumbra session per connection: connect [--da --pl --auth], enter-da, partitions, read, write, erase, flash, reboot 0..4, shutdown, close; info shows mode, chipset, sub-code, DA, storage, partition count.
+- UI: MediaTek tabs Boot, Partitions, Firmware (folder picker via OpenDocumentTree, tree URIs passed through uncopied), Restart; MediaTek "Read partition" now requires a partition name; Connect/Enter DA mode/List partitions/Shutdown enabled without fields.
+- BackendTest updated for new mtkArgs; docs (README, BACKENDS, THIRD_PARTY_LICENSES, CHANGELOG) updated.
+- Hardware testing: none.

@@ -1,5 +1,5 @@
 # Lion Tool
-An Android device servicing workstation with **ADB, Fastboot and a MediaTek BROM/Preloader backend, no root needed** (ARM64 build). ADB and Fastboot over USB OTG are tested on hardware; some newer actions are not yet individually confirmed; wireless ADB works. The MediaTek backend can detect a connected BROM or Preloader; its partition and firmware actions are not implemented yet (see below). Qualcomm EDL, Samsung and Unisoc screens are still UI previews.
+An Android device servicing workstation with **ADB, Fastboot and a MediaTek BROM/Preloader backend, no root needed** (ARM64 build). ADB and Fastboot over USB OTG are tested on hardware; some newer actions are not yet individually confirmed; wireless ADB works. The MediaTek backend talks BROM/Preloader/Download Agent through a JNI build of Penumbra and covers connect, partitions, scatter flashing and reboot/shutdown, but has not been run on hardware yet (see below). Qualcomm EDL, Samsung and Unisoc screens are still UI previews.
 
 ## ADB and Fastboot
 - No root: USB OTG through Android's USB permission, and wireless ADB by pairing code and IP:port.
@@ -16,14 +16,17 @@ An Android device servicing workstation with **ADB, Fastboot and a MediaTek BROM
 See BACKENDS.md for limits.
 
 ## MediaTek
-No root: the same Android USB Host API (`UsbDeviceConnection`, no libusb, no JNI) already used for ADB and Fastboot, claiming the CDC data interface of a BROM or Preloader device (vendor interface as fallback). Only MediaTek (0x0E8D) download-mode IDs are matched.
+No root. Ships `libpenumbra_da.so`, a JNI build of [Penumbra](https://github.com/shomykohai/penumbra) v2.0.0 driven through Android USB Host (`UsbDeviceConnection`) on the CDC data / bulk interface of MediaTek download-mode devices (vendor `0x0E8D`). Only arm64-v8a is built.
 
-- **Connect** (Boot tab): performs the public BROM/Preloader handshake and reads the hardware code (e.g. `0x0717`). Read-only, non-destructive, and builds and passes unit tests; not yet confirmed on hardware.
+- **Connect** (Boot tab): opens the link, runs the BROM/Preloader handshake and reports mode, hardware code and sub-code. Give it a Download Agent file to upload the DA and enter DA mode immediately; Preloader and Auth file are optional.
 - **Download Agent** (Boot tab): a file picker for a DA you already have. Lion Tool never bundles one; MediaTek's signed DA is the chipset vendor's copyrighted file. See BACKENDS.md and THIRD_PARTY_LICENSES.md.
-- **Read/Write/Erase partition, Flash firmware:** accepted and validated (partition names, required files) but **not implemented yet**. These need the MediaTek Download Agent command protocol verified against real hardware before they're safe to ship; see BACKENDS.md.
-- Not included, by design: any BROM or Download Agent authentication bypass (what Penumbra calls Kamakiri, Carbonara and Heapbait). Those are memory-corruption and signature-forgery exploits; this project does not implement or adapt exploit code. On a device with Secure Boot/DAA enabled, Connect still reads the hardware code, but there is no path past an unauthorized DA handoff.
+- **Partitions tab:** List partitions, Read partition (saved to app storage `files/mtk/`), Write partition from an image file, Erase partition.
+- **Firmware tab:** pick a folder with the scatter file and images (tree URI, no copying); Penumbra parses the scatter and the DA streams each image. Readback data goes to `files/mtk/readback`.
+- **Restart tab:** reboot to system, fastboot, Meta mode, test mode, home screen, or shut down.
+- Not included, by design: BROM or Download Agent authentication bypasses (what Penumbra calls Kamakiri, Carbonara and Heapbait) are disabled in the library build. On a device with Secure Boot/DAA enabled, Connect still reads the hardware code, but there is no path past an unauthorized DA handoff.
+- Not yet verified on real MediaTek hardware; see BACKENDS.md for limits.
 
-See THIRD_PARTY_LICENSES.md for how this backend relates to [Penumbra](https://github.com/shomykohai/penumbra) (feature/protocol reference, AGPL-3.0, not vendored) and why [RaffXLink-android](https://github.com/muhammadrafiasyddiq/RaffXLink-android) was evaluated and not used as a source reference.
+Penumbra is AGPL-3.0-or-later; its JNI library and build are in [penumbra-android-build](https://github.com/theoAR201/penumbra-android-build). See THIRD_PARTY_LICENSES.md for the full attribution, including why [RaffXLink-android](https://github.com/muhammadrafiasyddiq/RaffXLink-android) was evaluated and not used.
 
 ## Screens
 Dashboard, Device manager, ADB, Fastboot, MediaTek, Qualcomm EDL, Samsung, Unisoc, Operations, Settings.
@@ -43,7 +46,7 @@ Pushing a `v*` tag also builds a signed release APK (`apk-release` artifact). Wi
 
 ## Planned integrations (not yet integrated)
 - Screen mirroring for ADB, scrcpy-style, as in [Dioxamine](https://github.com/rhythmcache/dioxamine) (after ADB and Fastboot are polished)
-- MediaTek Download Agent command protocol (partition read/write/erase, scatter-driven firmware flashing) — see BACKENDS.md
+- MediaTek hardware testing of DA-connected actions (partition read/write/erase, scatter flashing, reboot/shutdown) — see BACKENDS.md
 - Qualcomm: https://github.com/qualcomm/qdl
 - Samsung: https://github.com/Gabriel2392/brokkr-flash
 - Unisoc: https://github.com/emtee40/spreadtrum_flash
@@ -51,7 +54,7 @@ Pushing a `v*` tag also builds a signed release APK (`apk-release` artifact). Wi
 ## Credits
 ADB and Fastboot exist thanks to [rhythmcache](https://github.com/rhythmcache), creator of [Dioxamine](https://github.com/rhythmcache/dioxamine), whose USB transports are used here, and of [adb-kt](https://github.com/rhythmcache/adb-kt), [fastboot-kt](https://github.com/rhythmcache/fastboot-kt) and spake2-kt. All Apache-2.0; licenses and Dioxamine's NOTICE are in `third_party/`.
 
-The MediaTek backend's BROM/Preloader handshake and feature set are written against [Penumbra](https://github.com/shomykohai/penumbra) by shomykohai (AGPL-3.0-or-later) as the protocol and feature reference, and against MediaTek's own publicly documented BROM/DA protocol; no Penumbra source is vendored. See THIRD_PARTY_LICENSES.md for the full explanation, including why RaffXLink-android was evaluated and not used.
+The MediaTek backend uses [Penumbra](https://github.com/shomykohai/penumbra) by shomykohai (AGPL-3.0-or-later) as its protocol library, shipped as a prebuilt JNI library built in [penumbra-android-build](https://github.com/theoAR201/penumbra-android-build). See THIRD_PARTY_LICENSES.md for the full explanation, including why RaffXLink-android was evaluated and not used.
 
 ## Contributing and license
 Open an issue before large changes. GPL-3.0-or-later, see LICENSE. AndroidX libraries keep their Apache-2.0 license. Third-party licenses and attribution: THIRD_PARTY_LICENSES.md.

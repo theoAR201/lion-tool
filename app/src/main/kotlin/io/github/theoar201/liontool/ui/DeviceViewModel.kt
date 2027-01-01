@@ -88,6 +88,9 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun copy(uri: Uri): String {
+        // A picked folder (tree URI) is passed through as-is: the backend reads the scatter and images inside it
+        // through the content resolver, and an SD-card card tree cannot be copied into the cache anyway.
+        if (android.provider.DocumentsContract.isTreeUri(uri)) return uri.toString()
         val context = getApplication<Application>()
         val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }

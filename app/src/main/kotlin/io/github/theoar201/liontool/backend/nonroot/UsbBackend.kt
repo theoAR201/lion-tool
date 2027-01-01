@@ -82,6 +82,9 @@ class UsbBackend(private val context: Context) {
      *  re-read automatically: BROM/Preloader have no properties to read until Connect has run. */
     val mtkInfo = mutableMapOf<String, MtkInfo>()
 
+    /** The active Penumbra session (BROM / Preloader / DA) kept between MediaTek operations. */
+    private var penumbra: PenumbraSession? = null
+
     private suspend fun permit(d: UsbDevice) {
         if (usb.hasPermission(d)) return
         val action = context.packageName + ".USB_PERMISSION"
@@ -153,20 +156,218 @@ class UsbBackend(private val context: Context) {
         return t
     }
 
-    private suspend fun mtk(id: String, expected: String? = null): MtkTransport {
-        val l = link(id, "mtk", expected)
-        val t = MtkTransport(l.c, l.i, l.input, l.output)
-        usb.deviceList[id]?.let(t::configureSerial)
-        abort = { t.close() }
-        return t
+    private fun closePenumbra() {
+        penumbra?.let { runCatching { it.close() } }
+        penumbra = null
     }
+
+    /** PID -> Penumbra connection type: 0 BROM, 1 Preloader, 2 DA. Same table as Penumbra's own port lookup. */
+    private fun connectionTypeFor(d: UsbDevice): Int = when (d.vendorId to d.productId) {
+        0x0E8D to 0x0003, 0x0FCE to 0xF200, 0x0FCE to 0xD1E9, 0x0FCE to 0xD1E2,
+        0x0FCE to 0xD1EC, 0x0FCE to 0xD1DD -> 0
+        0x0E8D to 0x2001 -> 2
+        else -> 1
+    }
+
+    private fun modeName(type: Int) = when (type) {
+        0 -> "BROM"
+        1 -> "Preloader"
+        else -> "Download Agent"
+    }
+
+    private fun parseFlags(args: List<String>): Map<String, String> {
+        val map = mutableMapOf<String, String>()
+        var i = 0
+        while (i + 1 < args.size) {
+            map[args[i]] = args[i + 1]
+            i += 2
+        }
+        return map
+    }
+
+    private fun nativeFailure(prefix: String) = Result(1, "", "$prefix failed: ${PenumbraNative.lastError().ifBlank { "unknown error" }}")
+
+    private suspend fun mtkConnect(id: String, daPath: String, plPath: String, authPath: String, expected: String?): Result {
+        closePenumbra()
+        mtkInfo.remove(id)
+        val l = link(id, "mtk", expected)
+        val device = usb.deviceList[id]
+        val host = PenumbraMtkHost(l.c, l.input, l.output, device?.let(::connectionTypeFor) ?: 1)
+        val session = PenumbraSession(id, l.c, l.i, host)
+        val stage = modeName(host.connectionType)
+        runCatching { device?.let { MtkTransport.configureCdcSerial(l.c, it) } }
+        if (PenumbraNative.setCallbacks(host) != 0) {
+            val msg = PenumbraNative.lastError()
+            session.close()
+            return Result(1, "", "Cannot prepare the Penumbra bridge: $msg")
+        }
+        val da = runCatching { if (daPath.isBlank()) null else File(daPath).readBytes() }.getOrElse {
+            session.close(); return Result(1, "", "Cannot read the Download Agent file: ${it.message}")
+        }
+        val pl = runCatching { if (plPath.isBlank()) null else File(plPath).readBytes() }.getOrElse {
+            session.close(); return Result(1, "", "Cannot read the Preloader file: ${it.message}")
+        }
+        val auth = runCatching { if (authPath.isBlank()) null else File(authPath).readBytes() }.getOrElse {
+            session.close(); return Result(1, "", "Cannot read the auth file: ${it.message}")
+        }
+        val info = IntArray(3)
+        abort = { host.cancel() }
+        val rc = try { PenumbraNative.connect(da, pl, auth, info) } finally { abort = null }
+        if (rc != 0) {
+            val msg = PenumbraNative.lastError()
+            session.close()
+            return Result(1, "", "Connected to the $stage USB port, but the handshake failed: ${msg.ifBlank { "unknown error" }}")
+        }
+        penumbra = session
+        mtkInfo[id] = MtkInfo(stage, info[0], hwSubcode = info[1])
+        val base = "Connected in $stage mode: hardware code 0x%04X, sub code 0x%04X".format(info[0], info[1])
+        if (da == null) return Result(0, "$base. Choose a Download Agent and tap Enter DA mode to load it.", "")
+        val entered = enterDaStage(session)
+        return if (entered.ok) Result(0, base + "\n" + entered.out, "") else Result(entered.code, base, entered.err)
+    }
+
+    private fun enterDaStage(s: PenumbraSession): Result {
+        val out = IntArray(2)
+        if (PenumbraNative.enterDaMode(out) != 0) return nativeFailure("Loading the Download Agent")
+        val storage = when (out[0]) {
+            1 -> "eMMC"
+            2 -> "UFS"
+            else -> "unknown"
+        }
+        s.host.connectionType = 2
+        val old = mtkInfo[s.deviceId] ?: MtkInfo("DA", null)
+        mtkInfo[s.deviceId] = old.copy(mode = "Download Agent", daLoaded = true, storage = storage, partitions = out[1])
+        return Result(0, "Download Agent running. Storage: $storage, ${out[1]} partitions.", "")
+    }
+
+    private fun ensureDa(s: PenumbraSession): Result? =
+        if (mtkInfo[s.deviceId]?.daLoaded == true) null else enterDaStage(s).takeIf { !it.ok }
+
+    private fun withPenumbra(id: String, block: (PenumbraSession) -> Result): Result {
+        val s = penumbra?.takeIf { it.deviceId == id }
+            ?: return Result(1, "", "Not connected yet. Tap Connect on the Boot tab.")
+        if (usb.deviceList[id] == null) {
+            closePenumbra()
+            mtkInfo.remove(id)
+            return Result(1, "", "Device disconnected. Plug it back in and tap Connect again.")
+        }
+        s.host.resetCancel()
+        abort = { s.host.cancel() }
+        return try { block(s) } finally { abort = null }
+    }
+
+    private fun listPartitionsStage(s: PenumbraSession): Result {
+        ensureDa(s)?.let { return it }
+        val parts = PenumbraNative.getPartitions() ?: return nativeFailure("Reading the partition table")
+        val text = parts.joinToString("\n") { "%s  %s  size 0x%X (%d)  addr 0x%X".format(it.name, it.kindName, it.size, it.size, it.address) }
+        return Result(0, "${parts.size} partitions\n$text", "")
+    }
+
+    private fun readPartitionStage(s: PenumbraSession, name: String): Result {
+        if (name.isBlank()) return Result(1, "", "Enter a partition name.")
+        ensureDa(s)?.let { return it }
+        val dir = File(context.getExternalFilesDir(null), "mtk").apply { mkdirs() }
+        val out = File(dir, name.replace(Regex("[^A-Za-z0-9_.-]"), "_") + ".img")
+        val handle = s.host.openOutput(out)
+        if (handle < 0) return Result(1, "", "Cannot create ${out.path}")
+        val rc = PenumbraNative.readPartition(name, handle)
+        s.host.closeWrite(handle)
+        if (rc != 0) return nativeFailure("Reading $name")
+        return Result(0, "Saved $name to ${out.path} (${out.length()} bytes)", "")
+    }
+
+    private fun writePartitionStage(s: PenumbraSession, name: String, imagePath: String): Result {
+        if (name.isBlank()) return Result(1, "", "Enter a partition name.")
+        val file = File(imagePath)
+        if (!file.isFile) return Result(1, "", "Choose an image file to write.")
+        ensureDa(s)?.let { return it }
+        val handle = s.host.openInput(file)
+        if (handle < 0) return Result(1, "", "Cannot open ${file.path}")
+        val rc = PenumbraNative.writePartition(name, file.length(), handle)
+        s.host.closeRead(handle)
+        if (rc != 0) return nativeFailure("Writing $name")
+        return Result(0, "Wrote ${file.length()} bytes to $name", "")
+    }
+
+    private fun erasePartitionStage(s: PenumbraSession, name: String): Result {
+        if (name.isBlank()) return Result(1, "", "Enter a partition name.")
+        ensureDa(s)?.let { return it }
+        if (PenumbraNative.erasePartition(name) != 0) return nativeFailure("Erasing $name")
+        return Result(0, "Erased $name", "")
+    }
+
+    private fun flashStage(s: PenumbraSession, spec: String): Result {
+        if (spec.isBlank()) return Result(1, "", "Choose the firmware folder with the scatter file.")
+        ensureDa(s)?.let { return it }
+        val source = MtkFileSource(context, spec)
+        val scatter = runCatching { source.scatter() }.getOrElse {
+            return Result(1, "", it.message ?: "Cannot read the scatter file")
+        }
+        val readback = File(context.getExternalFilesDir(null), "mtk/readback").apply { mkdirs() }
+        s.host.resetCancel()
+        s.host.progressCurrent = 0L
+        s.host.progressTotal = 0L
+        s.host.source = source
+        s.host.readbackDir = readback
+        val rc = try { PenumbraNative.flashScatter(scatter) } finally { s.host.source = null }
+        if (rc != 0) return nativeFailure("Flashing the firmware")
+        return Result(0, "Firmware flashed (${s.host.progressCurrent} / ${s.host.progressTotal} bytes). Readback files, if any, are in ${readback.path}", "")
+    }
+
+    private fun rebootStage(s: PenumbraSession, mode: Int): Result {
+        val label = when (mode) {
+            0 -> "system"
+            1 -> "fastboot"
+            2 -> "Meta mode"
+            3 -> "test mode"
+            else -> "home screen"
+        }
+        if (PenumbraNative.reboot(mode) != 0) return nativeFailure("Reboot")
+        closePenumbra()
+        mtkInfo.remove(s.deviceId)
+        return Result(0, "Device is rebooting to $label.", "")
+    }
+
+    private fun shutdownStage(s: PenumbraSession): Result {
+        if (PenumbraNative.shutdown() != 0) return nativeFailure("Shutdown")
+        closePenumbra()
+        mtkInfo.remove(s.deviceId)
+        return Result(0, "Device powered off.", "")
+    }
+
+    /** MediaTek actions. "connect" runs Penumbra's BROM/Preloader handshake and, when a Download Agent is
+     *  supplied, uploads it and enters DA mode; the session stays open for the partition, firmware, reboot and
+     *  shutdown actions on the same USB link. */
+    private suspend fun mtkOp(id: String, args: List<String>, expected: String?): Result = when (args[0]) {
+        "connect" -> {
+            val opts = parseFlags(args.drop(1))
+            mtkConnect(id, opts["--da"].orEmpty(), opts["--pl"].orEmpty(), opts["--auth"].orEmpty(), expected)
+        }
+        "enter-da" -> withPenumbra(id) { enterDaStage(it) }
+        "partitions" -> withPenumbra(id) { listPartitionsStage(it) }
+        "read" -> withPenumbra(id) { readPartitionStage(it, args.getOrElse(1) { "" }) }
+        "write" -> withPenumbra(id) { writePartitionStage(it, args.getOrElse(1) { "" }, args.getOrElse(2) { "" }) }
+        "erase" -> withPenumbra(id) { erasePartitionStage(it, args.getOrElse(1) { "" }) }
+        "flash" -> withPenumbra(id) { flashStage(it, args.getOrElse(1) { "" }) }
+        "reboot" -> withPenumbra(id) { rebootStage(it, args.getOrElse(1) { "0" }.toIntOrNull() ?: 0) }
+        "shutdown" -> withPenumbra(id) { shutdownStage(it) }
+        "close" -> { closePenumbra(); mtkInfo.remove(id); Result(0, "Session closed.", "") }
+        else -> error("${args[0]} is not supported")
+    }
+}
 
     suspend fun info(tool: String, id: String): Map<String, String> = withContext(Dispatchers.IO) { session(id) {
         if (tool == "mtk") {
             val i = mtkInfo[id]
             if (i == null) mapOf("Model" to "Not connected yet. Tap Connect on the Boot tab.")
-            else mapOf("Model" to i.mode) + (i.hwCodeHex?.let { mapOf("Chipset" to it) } ?: emptyMap()) +
-                mapOf("Download Agent" to if (i.daLoaded) "Loaded" else "Not loaded")
+            else buildMap {
+                put("Model", i.mode)
+                i.hwCodeHex?.let { put("Chipset", it) }
+                i.hwSubcodeHex?.let { put("HW subcode", it) }
+                put("Download Agent", if (i.daLoaded) "Loaded" else "Not loaded")
+                i.storage?.let { put("Storage", it) }
+                i.partitions?.let { put("Partitions", it.toString()) }
+            }
         } else if (tool == "adb") adb(id).use { c ->
             listOf("Serial number" to "ro.serialno", "Manufacturer" to "ro.product.manufacturer",
                 "Model" to "ro.product.model", "Product" to "ro.product.name",
@@ -190,7 +391,7 @@ class UsbBackend(private val context: Context) {
             val log = StringBuilder()
             fastbootOp(fastboot(id, expected), args) { log.appendLine(it) }
             Result(0, log.toString(), "")
-        } else if (tool == "mtk") mtk(id, expected).use { t -> mtkOp(id, t, args) }
+        } else if (tool == "mtk") mtkOp(id, args, expected)
         else adb(id, expected).use { c ->
             suspend fun shell(cmd: String) = c.shell(cmd).let { Result(it.exitCode, it.stdoutText, it.stderrText) }
             when (args[0]) {
@@ -222,27 +423,4 @@ class UsbBackend(private val context: Context) {
             }
         }
 } }
-
-    /** "connect" performs the BROM/Preloader handshake and reports what answered: real, read-only, non-destructive.
-     *  The data-moving actions ("read", "write", "erase", "flash") are accepted by [mtkArgs] and validated, but
-     *  this backend does not execute them yet. See BACKENDS.md: doing so needs the MediaTek Download Agent command
-     *  protocol verified against real hardware first, because a wrong partition write there bricks a real device. */
-    private suspend fun mtkOp(id: String, t: MtkTransport, args: List<String>): Result = when (args[0]) {
-        "connect" -> {
-            val shook = t.handshake()
-            if (!shook) { mtkInfo.remove(id); Result(1, "", "No response to the BROM handshake. Reconnect the device over OTG while holding its download-mode key combo.") }
-            else {
-                val code = t.hwCode()
-                val mode = if (code != null) "BROM or Preloader" else "Unknown (handshake answered, GET_HW_CODE did not)"
-                mtkInfo[id] = MtkInfo(mode, code)
-                val da = args.getOrNull(1)
-                if (da == null) Result(0, "Connected. ${code?.let { "Hardware code 0x%04X.".format(it) } ?: ""}".trim(), "")
-                else Result(1, "", "Connected (hardware code ${code?.let { "0x%04X".format(it) } ?: "unknown"}), " +
-                    "but sending a Download Agent and the data-mode commands after it are not implemented yet. See BACKENDS.md.")
-            }
-        }
-        "read", "write", "erase", "flash" -> Result(1, "",
-            "Not implemented yet: ${args[0]} needs the MediaTek Download Agent command protocol, which has not been verified against hardware. See BACKENDS.md.")
-        else -> error("${args[0]} is not supported")
-    }
 }

@@ -165,6 +165,7 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
                 label = { Text(item.label) }, singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
             else if (item is Item.FilePick) FileSelector(item.label, vm.values[k], { vm.values[k] = it },
+                folder = item.folder,
                 onUri = { u -> if (u == null) device.uris.remove(key(item)) else device.uris[key(item)] = u },
                 badge = if (slots) item.label else if (name == "Loaders") "${fields.indexOf(item) + 1}" else null,
                 hint = if (!slots) null else when (item.label) {
@@ -184,10 +185,11 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
     fun has(item: Item) = !vm.values[key(item)].isNullOrBlank()
     fun ready(action: String) = if (live != null && (device.busy || device.selected == null)) false else when (action) {
         "Write partition" -> fields.all { has(it) }
-        "Erase partition", "Uninstall package", "Set active slot", "Send command",
+        "Erase partition", "Uninstall package", "Set active slot", "Send command", "Read partition",
         "Create logical partition", "Resize logical partition" -> fields.filterIsInstance<Item.Input>().all { has(it) }
         "Delete logical partition" -> has(fields.first())
-        "Unlock bootloader", "Lock bootloader", "Connect" -> true // the Download Agent file is optional
+        // The Download Agent, Preloader and auth files are optional when connecting; DA actions need no field.
+        "Unlock bootloader", "Lock bootloader", "Connect", "Enter DA mode", "List partitions", "Shutdown" -> true
         else -> fields.isEmpty() || fields.any { has(it) }
     }
     val safe = actions.filter { !it.destructive }

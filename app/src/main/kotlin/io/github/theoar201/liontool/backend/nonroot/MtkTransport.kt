@@ -13,17 +13,16 @@ import java.io.Closeable
  * Raw USB transport for MediaTek BROM and Preloader mode, and for a Download Agent once one is running.
  *
  * This talks to the device the same way [UsbBackend] already talks ADB and Fastboot: through Android's own USB
- * Host API ([UsbDeviceConnection.bulkTransfer] on an interface claimed with [UsbDeviceConnection.claimInterface]).
- * No root, no native code, no libusb, no JNI. MediaTek's BROM and Preloader expose a bulk
- * endpoint pair that Android's non-root USB host API can claim.
+ * Host API ([UsbDeviceConnection.bulkTransfer] on an interface claimed with [UsbDeviceConnection.claimInterface]),
+ * so no root is needed. MediaTek's BROM and Preloader expose a bulk endpoint pair that Android's non-root USB host
+ * API can claim.
  *
- * What this class implements is the publicly documented MediaTek BROM handshake and command framing used by every
- * MediaTek flashing tool (SP Flash Tool, mtkclient, Penumbra) to talk to an already-reachable BROM, Preloader or DA:
- * synchronising with the boot ROM, reading its hardware code, and sending/receiving plain command-and-response
- * frames. It deliberately does NOT implement any BROM or DA authentication-bypass exploit (no Kamakiri, Carbonara,
- * Heapbait, or anything that corrupts device memory or forges a signature). On a device with Secure Boot / DAA
- * enabled, this transport can reach BROM and read its hardware code, but cannot get past an unauthorized Download
- * Agent handoff; see BACKENDS.md.
+ * This class keeps the lightweight BROM handshake and hardware-code read used for device detection and for the
+ * fallback Connect path. The full protocol (Preloader handshake, Download Agent upload, partition and scatter
+ * operations) runs through [PenumbraNative] on the same endpoints, with [PenumbraMtkHost] doing the transfers.
+ * Neither path implements authentication-bypass exploits (no Kamakiri, Carbonara, Heapbait, or anything that
+ * corrupts device memory or forges a signature); on a device with Secure Boot / DAA enabled the Download Agent
+ * upload needs a valid auth file, as in Penumbra itself.
  */
 class MtkTransport(private val connection: UsbDeviceConnection, private val iface: UsbInterface,
     private val input: UsbEndpoint, private val output: UsbEndpoint, private val timeoutMs: Int = 1_000) : Closeable {
@@ -33,6 +32,17 @@ class MtkTransport(private val connection: UsbDeviceConnection, private val ifac
      *  ADB phone or a USB serial adapter is never offered. OEM-specific vendor IDs are not covered. */
     companion object {
         private val DOWNLOAD_PIDS = setOf(0x0003, 0x2000, 0x2001, 0x201D, 0x20FF, 0x3000, 0x6000)
+
+        /** CDC line setup (921600 8N1, DTR and RTS), as mtkclient does before the handshake. Best effort: a
+         *  device without a CDC control interface is left as it is. */
+        fun configureCdcSerial(connection: UsbDeviceConnection, device: UsbDevice) {
+            val control = (0 until device.interfaceCount).map { device.getInterface(it) }
+                .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_COMM } ?: return
+            runCatching { connection.claimInterface(control, true) }
+            val coding = byteArrayOf(0x00, 0x10, 0x0E, 0x00, 0, 0, 8)
+            connection.controlTransfer(0x21, 0x20, 0, control.id, coding, coding.size, 1000)
+            connection.controlTransfer(0x21, 0x22, 3, control.id, null, 0, 1000)
+        }
 
         fun findMtkInterface(device: UsbDevice): UsbInterface? {
             if (device.vendorId != 0x0E8D || device.productId !in DOWNLOAD_PIDS) return null
@@ -45,16 +55,7 @@ class MtkTransport(private val connection: UsbDeviceConnection, private val ifac
         }
     }
 
-    /** CDC line setup (921600 8N1, DTR and RTS), as mtkclient does before the handshake. Best effort: a
-     *  device without a CDC control interface is left as it is. */
-    fun configureSerial(device: UsbDevice) {
-        val control = (0 until device.interfaceCount).map { device.getInterface(it) }
-            .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_COMM } ?: return
-        connection.claimInterface(control, true)
-        val coding = byteArrayOf(0x00, 0x10, 0x0E, 0x00, 0, 0, 8)
-        connection.controlTransfer(0x21, 0x20, 0, control.id, coding, coding.size, 1000)
-        connection.controlTransfer(0x21, 0x22, 3, control.id, null, 0, 1000)
-    }
+    fun configureSerial(device: UsbDevice) = configureCdcSerial(connection, device)
 
     private fun write(data: ByteArray) {
         val n = connection.bulkTransfer(output, data, data.size, timeoutMs)

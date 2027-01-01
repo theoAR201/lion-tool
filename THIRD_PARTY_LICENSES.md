@@ -15,22 +15,17 @@ full license texts and, where the upstream project provides one, a NOTICE file a
   (`com.github.rhythmcache:spake2-kt`), not vendored as source. Apache-2.0.
 
 ## Referenced, not vendored
-- **[Penumbra](https://github.com/shomykohai/penumbra)** by shomykohai — the feature and protocol reference for
-  Lion Tool's MediaTek backend (`backend/MtkScatter.kt`, `backend/nonroot/MtkTransport.kt`,
-  `backend/nonroot/MtkSession.kt`, and the MediaTek cases in `backend/Commands.kt`). **AGPL-3.0-or-later.**
-  No Penumbra source is copied into this repository: Penumbra is a Rust crate (`libusb`/native, built for
-  desktop), while Lion Tool is a pure-Kotlin Android app with its own non-root USB transport, the same way
-  Lion Tool's ADB and Fastboot backends reimplement those protocols in Kotlin rather than wrapping Google's
-  C/C++ tools. Lion Tool's MediaTek code was written from scratch against MediaTek's publicly documented
-  BROM/Preloader/Download-Agent protocol (the same protocol Penumbra, mtkclient and SP Flash Tool all speak),
-  and against Penumbra's own published documentation describing that protocol
-  ([penumbra.itssho.my](https://penumbra.itssho.my)), not against Penumbra's source. It deliberately excludes
-  Penumbra's "vulnerable devices" features (the Kamakiri, Carbonara and Heapbait exploits): these bypass BROM
-  or Download Agent authentication through memory corruption and signature forgery, and Lion Tool does not
-  include any authentication-bypass or exploit code.
-  Because GPL-3.0-or-later code may be combined with AGPL-3.0 code (GPLv3 §13; the AGPL's own §13 permits the
-  same), citing Penumbra here would still be compatible if any of its code were ever vendored directly; as of
-  this release none is, so the AGPL's network-source-disclosure clause does not reach Lion Tool.
+- **[Penumbra](https://github.com/shomykohai/penumbra)** by shomykohai — the MediaTek BROM / Preloader /
+  Download Agent protocol library used by Lion Tool's MediaTek backend. **AGPL-3.0-or-later.** Lion Tool
+  ships a compiled JNI library (`app/src/main/jniLibs/arm64-v8a/libpenumbra_da.so`) built from Penumbra v2.0.0
+  (`penumbra-da` + `penumbra-ffi`) by the CI of
+  [penumbra-android-build](https://github.com/theoAR201/penumbra-android-build), which also holds the FFI
+  wrapper source (`penumbra-ffi/`) and build scripts. The Kotlin host side (`PenumbraNative`,
+  `PenumbraHost`, `PenumbraMtkHost`, `MtkFileSource`) adapts Android USB Host (UsbDeviceConnection) to the
+  library's port callbacks. Penumbra's "vulnerable devices" features (the Kamakiri, Carbonara and Heapbait
+  exploits) are compiled out and not enabled by Lion Tool. Under AGPL-3.0 §13 the corresponding source for
+  the shipped library is the penumbra-android-build repository linked above; Lion Tool itself is
+  GPL-3.0-or-later, which is compatible with the AGPL (GPLv3 §13).
 - **[RaffXLink-android](https://github.com/muhammadrafiasyddiq/RaffXLink-android)** — evaluated as a possible
   reference for non-root MediaTek USB access and found to have no public source: the repository is release
   notes for a closed, sideloaded APK, with no LICENSE file. Its documented feature set (a third-party
