@@ -103,14 +103,27 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
     /** Builds the command once, so what the dialog shows is exactly what runs. */
     fun request(action: String, destructive: Boolean, fields: Map<String, String>, files: Map<String, Uri>) {
         val serial = selected
-        if (serial == null || busy) { if (serial == null) output = "Refresh and select a device first"; return }
-        launch(false) {
+        // Like the CLI tools: MediaTek Connect can be started with nothing plugged in, then waits for a device.
+        val waitDevice = serial == null && tool == "mtk" && action == "Connect"
+        if ((serial == null && !waitDevice) || busy) {
+            if (serial == null && !waitDevice) output = "Refresh and select a device first"
+            return
+        }
+        launch(waitDevice || action == "Connect") {
+            var chosen = serial
+            if (chosen == null) {
+                output = "Waiting for a MediaTek device in BROM or Preloader mode. Plug it in over OTG now."
+                chosen = usb.waitFor("mtk")
+                devices = usb.devices(tool)
+                selected = chosen
+                output = "MediaTek device found. Requesting USB access..."
+            }
             val paths = withContext(Dispatchers.IO) { files.mapValues { copy(it.value) } }
             val input = { label: String -> paths[label] ?: fields[label].orEmpty() }
             val pull = getApplication<Application>().getExternalFilesDir(null)!!.path
             val args = when (tool) { "adb" -> adbArgs(action, input, pull); "mtk" -> mtkArgs(action, input); else -> fastbootArgs(action, input) }
-            val p = Pending(tool, action, serial, args, args.joinToString(" ") { it.substringAfterLast("/picked/") })
-            val target = usb.identify(serial)
+            val p = Pending(tool, action, chosen, args, args.joinToString(" ") { it.substringAfterLast("/picked/") })
+            val target = usb.identify(chosen)
             devices = usb.devices(tool)
             val checked = p.copy(label = target.first, usbSerial = target.second)
             if (destructive) pending = checked else execute(checked)
@@ -120,10 +133,10 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
     fun confirm() { val p = pending ?: return; pending = null; launch(false) { execute(p) } }
 
     private suspend fun execute(p: Pending) {
-        cancellable = p.action in listOf("Run command", "List packages", "Start logcat", "Read properties", "Read all variables")
+        cancellable = p.action in listOf("Run command", "List packages", "Start logcat", "Read properties", "Read all variables", "Connect")
         if (p.action == "Run command") history.add(0, p.args.last())
         output = "Running: ${p.action}"
-        val seconds = if (cancellable) 60L else 900L
+        val seconds = when { p.action == "Connect" -> 180L; cancellable -> 60L; else -> 900L }
         val r = if (cancellable) withTimeoutOrNull(seconds * 1000) { usb.run(p.tool, p.serial, p.args, p.usbSerial) } ?: Result(124, "", "")
             else usb.run(p.tool, p.serial, p.args, p.usbSerial) // no overall limit: never cut off a long write
         output = (if (r.ok) "Done (exit 0)" else if (r.code == 124) "Timed out" else "Failed (exit ${r.code})") + "\n" + r.text

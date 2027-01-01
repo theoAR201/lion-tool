@@ -85,3 +85,7 @@
 
 ## 2027-01-01: Remove USB_DEVICE_ATTACHED auto-launch filter (bisect)
 - User reported the MediaTek target drops and re-attaches repeatedly before any action is pressed. Reverted the manifest USB attach intent filter and device_filter.xml that made Android auto-offer/launch Lion Tool on plug-in; kept the select-time USB permission prompt (info) and post-grant device refresh.
+
+## 2027-01-01: MediaTek Connect waits for the device (CLI-style)
+- MediaTek Connect can be tapped with no device plugged in: it shows "Waiting for a MediaTek device..." (cancellable) and handshakes as soon as a BROM/Preloader/DA device attaches, up to 10 minutes. USB permission is requested when the device appears.
+- Connect is cancellable and gets a 180s run timeout; other device actions unchanged.

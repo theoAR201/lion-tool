@@ -183,7 +183,8 @@ private fun Tool(vm: LionViewModel, index: Int, tab: Int, confirm: (String) -> U
     }
     val actions = items.filterIsInstance<Item.Action>()
     fun has(item: Item) = !vm.values[key(item)].isNullOrBlank()
-    fun ready(action: String) = if (live != null && (device.busy || device.selected == null)) false else when (action) {
+    fun ready(action: String) = if (live != null && (device.busy ||
+        (device.selected == null && !(live == "mtk" && action == "Connect")))) false else when (action) {
         "Write partition" -> fields.all { has(it) }
         "Erase partition", "Uninstall package", "Set active slot", "Send command", "Read partition",
         "Create logical partition", "Resize logical partition" -> fields.filterIsInstance<Item.Input>().all { has(it) }
@@ -272,7 +273,9 @@ private fun Wireless(d: DeviceViewModel) {
 private fun DevicePanel(d: DeviceViewModel) {
     if (d.connected && !d.picking) ConnectedCard(d) else Panel("Connect a device") {
         d.devices.forEach { FilterChip(d.selected == it.serial, { d.select(it.serial) }, { Text(it.serial + ", " + it.state) }, enabled = !d.busy) }
-        if (d.devices.isEmpty()) Text("Plug in over USB OTG, then tap Refresh.", style = MaterialTheme.typography.bodySmall)
+        if (d.devices.isEmpty()) Text(if (d.tool == "mtk")
+            "Plug in over USB OTG and tap Refresh, or tap Connect below first and it will wait for the device."
+            else "Plug in over USB OTG, then tap Refresh.", style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             Button({ d.refresh() }, enabled = !d.busy) { Text("Refresh") }
             if (d.busy && d.cancellable) TextButton({ d.cancel() }) { Text("Cancel") }

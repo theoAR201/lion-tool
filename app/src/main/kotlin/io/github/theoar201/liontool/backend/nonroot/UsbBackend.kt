@@ -78,6 +78,33 @@ class UsbBackend(private val context: Context) {
             Device(it.deviceName, if (usb.hasPermission(it)) "usb" else "permission needed")
         } + if (tool == "adb") wireless.map { Device(it, "wireless") } else emptyList()
 
+    /** Waits until a device for [tool] is attached and returns its id, like the CLI tools do before connecting. */
+    suspend fun waitFor(tool: String, timeoutMs: Long = 600_000): String = withContext(Dispatchers.IO) {
+        fun find(): UsbDevice? = usb.deviceList.values.firstOrNull { match(it, tool) != null }
+        find()?.let { return@withContext it.deviceName }
+        try {
+            withTimeout(timeoutMs) {
+                suspendCancellableCoroutine { cont ->
+                    lateinit var receiver: BroadcastReceiver
+                    fun arrive() {
+                        val d = find() ?: return
+                        val token = cont.tryResume(d.deviceName) ?: return
+                        runCatching { context.unregisterReceiver(receiver) }
+                        cont.completeResume(token)
+                    }
+                    receiver = object : BroadcastReceiver() {
+                        override fun onReceive(c: Context, i: Intent) = arrive()
+                    }
+                    context.registerReceiver(receiver, IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED), ContextCompat.RECEIVER_EXPORTED)
+                    cont.invokeOnCancellation { runCatching { context.unregisterReceiver(receiver) } }
+                    arrive()
+                }
+            }
+        } catch (e: TimeoutCancellationException) {
+            throw IllegalStateException("No MediaTek device appeared within ${timeoutMs / 60_000} minutes.")
+        }
+    }
+
     /** Last "Connect" result per device name, for the MediaTek Device tab. Unlike ADB/Fastboot info, this isn't
      *  re-read automatically: BROM/Preloader have no properties to read until Connect has run. */
     val mtkInfo = mutableMapOf<String, MtkInfo>()

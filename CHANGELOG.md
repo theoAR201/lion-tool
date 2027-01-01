@@ -1,6 +1,7 @@
 # Changelog
 ## Unreleased
 ### Added
+- MediaTek Connect wait-for-device mode: tap Connect before plugging in; the app waits for a BROM/Preloader/DA device and handshakes immediately on attach (cancellable, 10 min). Connect is cancellable with a 180s run timeout.
 - USB permission fix: permission is requested when selecting a MediaTek device, device state refreshes after granting, persistable URI grant for picked firmware folders. (USB_DEVICE_ATTACHED auto-launch filter reverted: it made some devices drop off USB before any action.)
 - MediaTek full backend via a JNI build of Penumbra v2.0.0 (`libpenumbra_da.so`, arm64-v8a, built in penumbra-android-build): Connect with optional DA/Preloader/Auth upload, Enter DA mode, List/Read/Write/Erase partitions, Flash firmware from a picked folder (tree URI), reboot modes and Shutdown; HW sub-code and storage shown in device info. Exploits are disabled in the library build. See BACKENDS.md.
 - MediaTek fixes: Connect no longer requires a Download Agent file; detection matches MediaTek download-mode devices on CDC interfaces; `GET_HW_CODE` reads code and status; scatter files with a `general` block or blank `file_name` parse correctly.

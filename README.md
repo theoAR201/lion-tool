@@ -19,7 +19,7 @@ See BACKENDS.md for limits.
 No root. Ships `libpenumbra_da.so`, a JNI build of [Penumbra](https://github.com/shomykohai/penumbra) v2.0.0 driven through Android USB Host (`UsbDeviceConnection`) on the CDC data / bulk interface of MediaTek download-mode devices (vendor `0x0E8D`). Only arm64-v8a is built.
 
 - **USB access:** selecting a MediaTek device on its screen asks Android for USB permission. No storage permission is needed (pickers use SAF, images save under the app folder).
-- **Connect** (Boot tab): opens the link, runs the BROM/Preloader handshake and reports mode, hardware code and sub-code. Give it a Download Agent file to upload the DA and enter DA mode immediately; Preloader and Auth file are optional.
+- **Connect** (Boot tab): can be started with nothing plugged in — tap it first, then plug the device in over OTG; it waits (up to 10 min, cancellable) and handshakes as soon as a MediaTek download-mode device appears, like the CLI tools. Reports mode, hardware code and sub-code. Give it a Download Agent file to upload the DA and enter DA mode immediately; Preloader and Auth file are optional.
 - **Download Agent** (Boot tab): a file picker for a DA you already have. Lion Tool never bundles one; MediaTek's signed DA is the chipset vendor's copyrighted file. See BACKENDS.md and THIRD_PARTY_LICENSES.md.
 - **Partitions tab:** List partitions, Read partition (saved to app storage `files/mtk/`), Write partition from an image file, Erase partition.
 - **Firmware tab:** pick a folder with the scatter file and images (tree URI, no copying); Penumbra parses the scatter and the DA streams each image. Readback data goes to `files/mtk/readback`.
