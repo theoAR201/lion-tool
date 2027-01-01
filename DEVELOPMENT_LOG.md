@@ -82,3 +82,6 @@
 - UsbBackend.info("mtk") requests USB permission when a MediaTek device is selected/refreshed, so the system prompt appears before Connect; DeviceViewModel refreshes the device list after identify so the state changes from "permission needed" to connected.
 - Folder picker takes a persistable URI permission for the picked tree so firmware flashing keeps working across activity recreation.
 - No storage permission is required: picked files are copied through the content resolver and partition images go to app-specific external storage.
+
+## 2027-01-01: Remove USB_DEVICE_ATTACHED auto-launch filter (bisect)
+- User reported the MediaTek target drops and re-attaches repeatedly before any action is pressed. Reverted the manifest USB attach intent filter and device_filter.xml that made Android auto-offer/launch Lion Tool on plug-in; kept the select-time USB permission prompt (info) and post-grant device refresh.
