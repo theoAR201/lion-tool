@@ -14,6 +14,8 @@ import io.github.rhythmcache.dioxamine.core.*
 import io.github.theoar201.liontool.backend.classify
 import io.github.theoar201.liontool.backend.nonroot.UsbBackend
 import io.github.theoar201.liontool.theme.Space
+import io.github.theoar201.liontool.util.Logger
+import androidx.compose.ui.Alignment
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 
@@ -74,7 +76,11 @@ private fun ReadStatus(vm: LionViewModel) {
 @Composable
 fun DeviceManager(vm: LionViewModel) {
     val usb = rememberUsb(vm)
-    Button({ vm.readError = ""; usb.scan(vm) }) { Text("Scan for devices") }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        Button({ vm.readError = ""; usb.scan(vm) }) { Text("Scan for devices") }
+        TextButton({ vm.showLogs = true }) { Text("Logs") }
+    }
+    if (vm.showLogs) LogsDialog(Logger.getLog(), onDismiss = { vm.showLogs = false }, onClear = { Logger.clear() })
     if (usb.devices.isEmpty()) EmptyState("No USB devices",
         "Connect the target over OTG. Wireless ADB devices are managed on the ADB screen.")
     usb.devices.forEach { d ->
@@ -106,7 +112,6 @@ fun DeviceManager(vm: LionViewModel) {
         }
     }
     ReadStatus(vm)
-                if (d == null) Text("Logs", onClick = { vm.showLogs = !vm.showLogs })
 }
 
 @Composable
@@ -129,7 +134,6 @@ fun DashboardDevice(vm: LionViewModel) {
             if (d != null && (mode?.section == 2 || mode?.section == 3))
                 TextButton({ readDetails(vm, usb, d) }, enabled = !vm.reading) { Text("Read details") }
             ReadStatus(vm)
-                if (d == null) Text("Logs", onClick = { vm.showLogs = !vm.showLogs })
             Button({ vm.section = 1 }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = MaterialTheme.shapes.small) { Text("Open device manager") }
         }

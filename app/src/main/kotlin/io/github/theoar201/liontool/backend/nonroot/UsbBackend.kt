@@ -10,6 +10,7 @@ import io.github.rhythmcache.adb.FileKeyProvider
 import io.github.rhythmcache.dioxamine.core.*
 import io.github.rhythmcache.fastboot.*
 import io.github.theoar201.liontool.backend.*
+import io.github.theoar201.liontool.util.Logger
 import java.io.File
 import kotlin.coroutines.resume
 import kotlinx.coroutines.*
@@ -32,6 +33,7 @@ class UsbBackend(private val context: Context) {
             override fun onReceive(c: Context, i: Intent) {
                 @Suppress("DEPRECATION")
                 val d = i.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE)
+                Logger.d("USB ${i.action?.substringAfterLast('.')}: ${d?.deviceName ?: "unknown"}")
                 if (i.action == UsbManager.ACTION_USB_DEVICE_DETACHED && d?.deviceName == activeId) {
                     lost = true
                     abort?.let { stop -> Thread { runCatching(stop) }.start() }
@@ -49,6 +51,7 @@ class UsbBackend(private val context: Context) {
     suspend fun identify(id: String): Pair<String, String?> {
         if (id in wireless) return "Wireless $id" to null
         val d = usb.deviceList[id] ?: error("Device disconnected")
+        Logger.d("Identify $id")
         permit(d)
         val serial = d.serialNumber
         return "${d.productName ?: "USB device"}, serial ${serial ?: "not reported ($id)"}" to serial
@@ -81,7 +84,8 @@ class UsbBackend(private val context: Context) {
     /** Waits until a device for [tool] is attached and returns its id, like the CLI tools do before connecting. */
     suspend fun waitFor(tool: String, timeoutMs: Long = 600_000): String = withContext(Dispatchers.IO) {
         fun find(): UsbDevice? = usb.deviceList.values.firstOrNull { match(it, tool) != null }
-        find()?.let { return@withContext it.deviceName }
+        find()?.let { Logger.d("$tool device found: ${it.deviceName}"); return@withContext it.deviceName }
+        Logger.d("Waiting for $tool device")
         try {
             withTimeout(timeoutMs) {
                 suspendCancellableCoroutine { cont ->
@@ -137,6 +141,7 @@ class UsbBackend(private val context: Context) {
     private class Link(val c: UsbDeviceConnection, val i: UsbInterface, val input: UsbEndpoint, val output: UsbEndpoint)
 
     private suspend fun link(id: String, tool: String, expected: String? = null): Link {
+        Logger.d("Open $tool link: $id")
         val d = usb.deviceList[id] ?: error("Device disconnected. Refresh and select it again.")
         val i = match(d, tool) ?: error("Device changed mode. Refresh and select it again.")
         permit(d)
@@ -418,6 +423,7 @@ class UsbBackend(private val context: Context) {
     } }
 
     suspend fun run(tool: String, id: String, args: List<String>, expected: String? = null): Result = withContext(Dispatchers.IO) { session(id) {
+        Logger.d("$tool ${args.joinToString(" ")}")
         if (tool == "fastboot") {
             val log = StringBuilder()
             fastbootOp(fastboot(id, expected), args) { log.appendLine(it) }

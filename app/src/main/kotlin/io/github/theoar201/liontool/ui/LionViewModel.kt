@@ -20,6 +20,7 @@ class LionViewModel : ViewModel() {
     val details = mutableStateMapOf<String, Map<String, String>>()
     var reading by mutableStateOf(false)
     var readError by mutableStateOf("")
+    var showLogs by mutableStateOf(false)
 
     fun preview(action: String, risky: Boolean = false) {
         val time = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))

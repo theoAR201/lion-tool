@@ -10,7 +10,6 @@ import androidx.lifecycle.viewModelScope
 import io.github.theoar201.liontool.backend.*
 import java.io.File
 import io.github.theoar201.liontool.backend.nonroot.UsbBackend
-import io.github.theoar201.liontool.util.Logger
 import kotlinx.coroutines.*
 
 data class Pending(val tool: String, val action: String, val serial: String, val args: List<String>, val summary: String,
@@ -50,8 +49,6 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
     var output by mutableStateOf(""); private set
     var busy by mutableStateOf(false); private set
     var cancellable by mutableStateOf(false); private set
-var loggerString by mutableStateOf(Logger.getLog())
-    var showLogs by mutableStateOf(false)
     var pending by mutableStateOf<Pending?>(null)
     val history = mutableStateListOf<String>()
     val uris = mutableStateMapOf<String, Uri>()
