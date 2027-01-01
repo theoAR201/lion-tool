@@ -111,6 +111,7 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
             val args = when (tool) { "adb" -> adbArgs(action, input, pull); "mtk" -> mtkArgs(action, input); else -> fastbootArgs(action, input) }
             val p = Pending(tool, action, serial, args, args.joinToString(" ") { it.substringAfterLast("/picked/") })
             val target = usb.identify(serial)
+            devices = usb.devices(tool)
             val checked = p.copy(label = target.first, usbSerial = target.second)
             if (destructive) pending = checked else execute(checked)
         }

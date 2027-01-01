@@ -76,3 +76,9 @@
 - UI: MediaTek tabs Boot, Partitions, Firmware (folder picker via OpenDocumentTree, tree URIs passed through uncopied), Restart; MediaTek "Read partition" now requires a partition name; Connect/Enter DA mode/List partitions/Shutdown enabled without fields.
 - BackendTest updated for new mtkArgs; docs (README, BACKENDS, THIRD_PARTY_LICENSES, CHANGELOG) updated.
 - Hardware testing: none.
+
+## 2027-01-01: USB permission prompt on device select and attach
+- Manifest: MainActivity now has a USB_DEVICE_ATTACHED intent filter with res/xml/device_filter.xml (MediaTek download-mode PIDs, Qualcomm EDL, Samsung Download, Unisoc), so Android offers Lion Tool and grants USB access when a supported device is plugged in.
+- UsbBackend.info("mtk") requests USB permission when a MediaTek device is selected/refreshed, so the system prompt appears before Connect; DeviceViewModel refreshes the device list after identify so the state changes from "permission needed" to connected.
+- Folder picker takes a persistable URI permission for the picked tree so firmware flashing keeps working across activity recreation.
+- No storage permission is required: picked files are copied through the content resolver and partition images go to app-specific external storage.

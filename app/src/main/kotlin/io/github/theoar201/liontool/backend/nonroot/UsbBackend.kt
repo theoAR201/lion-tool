@@ -357,6 +357,9 @@ class UsbBackend(private val context: Context) {
 
     suspend fun info(tool: String, id: String): Map<String, String> = withContext(Dispatchers.IO) { session(id) {
         if (tool == "mtk") {
+            // Selecting a MediaTek device asks Android for USB access right away, so the system prompt
+            // appears before the first Connect instead of in the middle of a connection attempt.
+            usb.deviceList[id]?.let { permit(it) }
             val i = mtkInfo[id]
             if (i == null) mapOf("Model" to "Not connected yet. Tap Connect on the Boot tab.")
             else buildMap {

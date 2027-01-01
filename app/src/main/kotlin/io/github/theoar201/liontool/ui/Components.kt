@@ -83,6 +83,9 @@ fun FileSelector(label: String, selected: String?, onPick: (String) -> Unit, bad
     }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
             val name = runCatching {
                 android.provider.DocumentsContract.getTreeDocumentId(it).substringAfter(':').substringAfterLast('/')
             }.getOrNull()?.ifBlank { null }
