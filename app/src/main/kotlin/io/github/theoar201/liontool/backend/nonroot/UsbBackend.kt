@@ -354,7 +354,6 @@ class UsbBackend(private val context: Context) {
         "close" -> { closePenumbra(); mtkInfo.remove(id); Result(0, "Session closed.", "") }
         else -> error("${args[0]} is not supported")
     }
-}
 
     suspend fun info(tool: String, id: String): Map<String, String> = withContext(Dispatchers.IO) { session(id) {
         if (tool == "mtk") {
