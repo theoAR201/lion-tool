@@ -13,10 +13,10 @@ class LionViewModel : ViewModel() {
     var section by mutableIntStateOf(0)
     var dark: Boolean
         get() = Settings.dark
-        set(value) = Settings.setDark(value)
+        set(value) = Settings.updateDark(value)
     var confirmRisky: Boolean
         get() = Settings.confirmRisky
-        set(value) = Settings.setConfirmRisky(value)
+        set(value) = Settings.updateConfirmRisky(value)
     val tabs = mutableStateMapOf<Int, Int>()
     val values = mutableStateMapOf<String, String>()
     val history = mutableStateListOf<Operation>()

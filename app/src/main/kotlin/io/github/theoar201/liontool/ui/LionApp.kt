@@ -374,7 +374,7 @@ private fun Settings(vm: LionViewModel) {
     var showLogs by remember { mutableStateOf(false) }
     Panel("USB") {
         Toggle("Ask for USB permission automatically", Settings.usbPermissionAutoRequest) {
-            Settings.setUsbPermissionAutoRequest(it)
+            Settings.updateUsbPermissionAutoRequest(it)
         }
         Hint("Request access as soon as a supported device is plugged in, instead of waiting for you to tap Allow access.")
     }
@@ -384,7 +384,7 @@ private fun Settings(vm: LionViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 row.forEach { min ->
                     FilterChip(selected = Settings.waitTimeoutMinutes == min,
-                        onClick = { Settings.setWaitTimeoutMinutes(min) },
+                        onClick = { Settings.updateWaitTimeoutMinutes(min) },
                         label = { Text(if (min == 1) "1 min" else "$min min") })
                 }
             }
@@ -392,7 +392,7 @@ private fun Settings(vm: LionViewModel) {
         Hint("How long Connect keeps waiting for a device to be plugged in.")
     }
     Panel("Logging") {
-        Toggle("Record logs", Settings.loggerEnabled) { Settings.setLoggerEnabled(it) }
+        Toggle("Record logs", Settings.loggerEnabled) { Settings.updateLoggerEnabled(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             OutlinedButton({ showLogs = true }) { Text("View logs") }
             TextButton({ Logger.clear() }) { Text("Clear logs") }

@@ -39,27 +39,27 @@ object Settings {
         }
     }
 
-    fun setDark(value: Boolean) {
+    fun updateDark(value: Boolean) {
         dark = value
         prefs?.edit()?.putBoolean(KEY_DARK, value)?.apply()
     }
 
-    fun setConfirmRisky(value: Boolean) {
+    fun updateConfirmRisky(value: Boolean) {
         confirmRisky = value
         prefs?.edit()?.putBoolean(KEY_CONFIRM_RISKY, value)?.apply()
     }
 
-    fun setUsbPermissionAutoRequest(value: Boolean) {
+    fun updateUsbPermissionAutoRequest(value: Boolean) {
         usbPermissionAutoRequest = value
         prefs?.edit()?.putBoolean(KEY_AUTO_PERMISSION, value)?.apply()
     }
 
-    fun setLoggerEnabled(value: Boolean) {
+    fun updateLoggerEnabled(value: Boolean) {
         loggerEnabled = value
         prefs?.edit()?.putBoolean(KEY_LOGGER, value)?.apply()
     }
 
-    fun setWaitTimeoutMinutes(value: Int) {
+    fun updateWaitTimeoutMinutes(value: Int) {
         waitTimeoutMinutes = value
         prefs?.edit()?.putInt(KEY_WAIT_TIMEOUT, value)?.apply()
     }
