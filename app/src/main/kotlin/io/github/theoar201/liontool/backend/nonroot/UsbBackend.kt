@@ -11,6 +11,7 @@ import io.github.rhythmcache.dioxamine.core.*
 import io.github.rhythmcache.fastboot.*
 import io.github.theoar201.liontool.backend.*
 import io.github.theoar201.liontool.util.Logger
+import io.github.theoar201.liontool.util.Settings
 import java.io.File
 import kotlin.coroutines.resume
 import kotlinx.coroutines.*
@@ -27,7 +28,7 @@ class UsbBackend(private val context: Context) {
     @Volatile private var activeId: String? = null
     @Volatile private var lost = false
 
-    /** Calls [onChange] on USB attach/detach and aborts the operation on a removed device. */
+    /** Calls [onChange] on USB attach/detach, permission changes and aborts the operation on a removed device. */
     fun watch(onChange: () -> Unit): () -> Unit {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
@@ -38,14 +39,29 @@ class UsbBackend(private val context: Context) {
                     lost = true
                     abort?.let { stop -> Thread { runCatching(stop) }.start() }
                 }
+                if (i.action == UsbManager.ACTION_USB_DEVICE_ATTACHED && d != null &&
+                    Settings.usbPermissionAutoRequest && !usb.hasPermission(d) && supported(d)) {
+                    Logger.d("Requesting USB permission for ${d.productName ?: d.deviceName}")
+                    runCatching { usb.requestPermission(d, permissionIntent()) }
+                        .onFailure { Logger.e("USB permission request failed: ${it.message}") }
+                }
                 onChange()
             }
         }
         val filter = IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED)
         filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        filter.addAction(permissionAction)
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         return { context.unregisterReceiver(receiver) }
     }
+
+    private val permissionAction get() = context.packageName + ".USB_PERMISSION"
+
+    private fun permissionIntent() = PendingIntent.getBroadcast(context, 0,
+        Intent(permissionAction).setPackage(context.packageName), PendingIntent.FLAG_MUTABLE)
+
+    private fun supported(d: UsbDevice) =
+        match(d, "adb") != null || match(d, "fastboot") != null || match(d, "mtk") != null
 
     /** Text for the confirmation dialog, plus the USB serial to re-check before running. */
     suspend fun identify(id: String): Pair<String, String?> {
@@ -82,7 +98,7 @@ class UsbBackend(private val context: Context) {
         } + if (tool == "adb") wireless.map { Device(it, "wireless") } else emptyList()
 
     /** Waits until a device for [tool] is attached and returns its id, like the CLI tools do before connecting. */
-    suspend fun waitFor(tool: String, timeoutMs: Long = 600_000): String = withContext(Dispatchers.IO) {
+    suspend fun waitFor(tool: String, timeoutMs: Long = Settings.waitTimeoutMinutes * 60_000L): String = withContext(Dispatchers.IO) {
         fun find(): UsbDevice? = usb.deviceList.values.firstOrNull { match(it, tool) != null }
         find()?.let { Logger.d("$tool device found: ${it.deviceName}"); return@withContext it.deviceName }
         Logger.d("Waiting for $tool device")
@@ -120,7 +136,6 @@ class UsbBackend(private val context: Context) {
 
     private suspend fun permit(d: UsbDevice) {
         if (usb.hasPermission(d)) return
-        val action = context.packageName + ".USB_PERMISSION"
         val granted = withTimeout(60_000) {
             suspendCancellableCoroutine { cont ->
                 val receiver = object : BroadcastReceiver() {
@@ -129,10 +144,9 @@ class UsbBackend(private val context: Context) {
                         if (cont.isActive) cont.resume(usb.hasPermission(d))
                     }
                 }
-                ContextCompat.registerReceiver(context, receiver, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
+                ContextCompat.registerReceiver(context, receiver, IntentFilter(permissionAction), ContextCompat.RECEIVER_NOT_EXPORTED)
                 cont.invokeOnCancellation { runCatching { context.unregisterReceiver(receiver) } }
-                usb.requestPermission(d, PendingIntent.getBroadcast(context, 0,
-                    Intent(action).setPackage(context.packageName), PendingIntent.FLAG_MUTABLE))
+                usb.requestPermission(d, permissionIntent())
             }
         }
         check(granted) { "USB permission denied" }

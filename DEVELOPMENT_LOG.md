@@ -89,3 +89,10 @@
 ## 2027-01-01: MediaTek Connect waits for the device (CLI-style)
 - MediaTek Connect can be tapped with no device plugged in: it shows "Waiting for a MediaTek device..." (cancellable) and handshakes as soon as a BROM/Preloader/DA device attaches, up to 10 minutes. USB permission is requested when the device appears.
 - Connect is cancellable and gets a 180s run timeout; other device actions unchanged.
+
+## 2027-01-01: Settings overhaul and persistent preferences
+- New util/Settings.kt: SharedPreferences-backed, Compose-observable preferences (dark theme, confirm destructive actions, USB permission auto-request, logger recording, wait-for-device timeout) initialised in MainActivity.
+- Settings screen rebuilt: USB auto permission toggle, wait timeout chips (1/2/5/10/30 min), logging toggle with View/Clear logs, persisted theme and confirmation toggles, About panel.
+- Wiring: Logger.add records only when recording is enabled; UsbBackend.waitFor defaults to the configured timeout; USB attach requests permission for supported devices when auto-request is on and refreshes the list on the permission broadcast; DeviceViewModel wait message shows the timeout; Connect wait timeout is configurable.
+- Fixed LogsDialog build break and added Logger calls to UsbBackend (attach/detach, identify, waitFor, link, run); Logger is thread-safe with a 500-line ring buffer and proper HH:mm:ss timestamps.
+- Hardware testing: none.

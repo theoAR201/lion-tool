@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.theoar201.liontool.model.*
 import io.github.theoar201.liontool.theme.*
+import io.github.theoar201.liontool.util.Logger
+import io.github.theoar201.liontool.util.Settings
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -369,6 +371,34 @@ private fun Operations(vm: LionViewModel) {
 
 @Composable
 private fun Settings(vm: LionViewModel) {
+    var showLogs by remember { mutableStateOf(false) }
+    Panel("USB") {
+        Toggle("Ask for USB permission automatically", Settings.usbPermissionAutoRequest) {
+            Settings.setUsbPermissionAutoRequest(it)
+        }
+        Hint("Request access as soon as a supported device is plugged in, instead of waiting for you to tap Allow access.")
+    }
+    Panel("Device discovery") {
+        Text("Wait for device", style = MaterialTheme.typography.titleSmall)
+        Settings.timeoutOptions.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                row.forEach { min ->
+                    FilterChip(selected = Settings.waitTimeoutMinutes == min,
+                        onClick = { Settings.setWaitTimeoutMinutes(min) },
+                        label = { Text(if (min == 1) "1 min" else "$min min") })
+                }
+            }
+        }
+        Hint("How long Connect keeps waiting for a device to be plugged in.")
+    }
+    Panel("Logging") {
+        Toggle("Record logs", Settings.loggerEnabled) { Settings.setLoggerEnabled(it) }
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            OutlinedButton({ showLogs = true }) { Text("View logs") }
+            TextButton({ Logger.clear() }) { Text("Clear logs") }
+        }
+        Hint("USB attach/detach, device access and commands are recorded here.")
+    }
     Panel("Preferences") {
         Toggle("Dark theme", vm.dark) { vm.dark = it }
         Toggle("Confirm destructive actions", vm.confirmRisky) { vm.confirmRisky = it }
@@ -378,7 +408,12 @@ private fun Settings(vm: LionViewModel) {
         Text("Open-source credits and third-party licenses are in THIRD_PARTY_LICENSES.md in the repository.",
             style = MaterialTheme.typography.bodySmall)
     }
+    if (showLogs) LogsDialog(Logger.getLog(), onDismiss = { showLogs = false }, onClear = { Logger.clear() })
 }
+
+@Composable
+private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 private fun Toggle(label: String, on: Boolean, set: (Boolean) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {

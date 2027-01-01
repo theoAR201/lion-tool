@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.theoar201.liontool.backend.*
 import java.io.File
 import io.github.theoar201.liontool.backend.nonroot.UsbBackend
+import io.github.theoar201.liontool.util.Settings
 import kotlinx.coroutines.*
 
 data class Pending(val tool: String, val action: String, val serial: String, val args: List<String>, val summary: String,
@@ -112,7 +113,7 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
         launch(waitDevice || action == "Connect") {
             var chosen = serial
             if (chosen == null) {
-                output = "Waiting for a MediaTek device in BROM or Preloader mode. Plug it in over OTG now."
+                output = "Waiting for a MediaTek device in BROM or Preloader mode for ${Settings.waitTimeoutMinutes} min. Plug it in over OTG now."
                 chosen = usb.waitFor("mtk")
                 devices = usb.devices(tool)
                 selected = chosen

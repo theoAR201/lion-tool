@@ -19,6 +19,7 @@ object Logger {
     private var version by mutableIntStateOf(0)
 
     private fun add(message: String) {
+        if (!Settings.loggerEnabled) return
         synchronized(lines) {
             lines.addLast("${format.format(Date())}  $message")
             while (lines.size > MAX_LINES) lines.removeFirst()
