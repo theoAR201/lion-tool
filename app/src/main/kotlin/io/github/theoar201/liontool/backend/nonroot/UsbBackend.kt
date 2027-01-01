@@ -194,7 +194,7 @@ class UsbBackend(private val context: Context) {
         val device = usb.deviceList[id]
         val host = PenumbraMtkHost(l.c, l.input, l.output, device?.let(::connectionTypeFor) ?: 1)
         val session = PenumbraSession(id, l.c, l.i, host)
-        val stage = modeName(host.connectionType)
+        val stage = modeName(host.getConnectionType())
         runCatching { device?.let { MtkTransport.configureCdcSerial(l.c, it) } }
         if (PenumbraNative.setCallbacks(host) != 0) {
             val msg = PenumbraNative.lastError()
@@ -234,7 +234,7 @@ class UsbBackend(private val context: Context) {
             2 -> "UFS"
             else -> "unknown"
         }
-        s.host.connectionType = 2
+        s.host.setConnectionType(2)
         val old = mtkInfo[s.deviceId] ?: MtkInfo("DA", null)
         mtkInfo[s.deviceId] = old.copy(mode = "Download Agent", daLoaded = true, storage = storage, partitions = out[1])
         return Result(0, "Download Agent running. Storage: $storage, ${out[1]} partitions.", "")

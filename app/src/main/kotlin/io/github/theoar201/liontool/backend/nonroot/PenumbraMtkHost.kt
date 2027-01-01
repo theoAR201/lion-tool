@@ -23,7 +23,7 @@ class PenumbraMtkHost(
     initialConnectionType: Int,
 ) : PenumbraHost() {
 
-    @Volatile var connectionType: Int = initialConnectionType
+    @Volatile private var portType: Int = initialConnectionType
     @Volatile private var timeoutMs: Int = 1_000
     @Volatile var cancelled: Boolean = false
     @Volatile var progressCurrent: Long = 0L
@@ -58,10 +58,10 @@ class PenumbraMtkHost(
 
     override fun getTimeout(): Long = timeoutMs.toLong()
 
-    override fun getConnectionType(): Int = connectionType
+    override fun getConnectionType(): Int = portType
 
     override fun setConnectionType(type: Int): Int {
-        connectionType = type
+        portType = type
         return 0
     }
 
