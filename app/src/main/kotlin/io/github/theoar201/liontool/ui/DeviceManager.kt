@@ -106,6 +106,7 @@ fun DeviceManager(vm: LionViewModel) {
         }
     }
     ReadStatus(vm)
+                if (d == null) Text("Logs", onClick = { vm.showLogs = !vm.showLogs })
 }
 
 @Composable
@@ -128,6 +129,7 @@ fun DashboardDevice(vm: LionViewModel) {
             if (d != null && (mode?.section == 2 || mode?.section == 3))
                 TextButton({ readDetails(vm, usb, d) }, enabled = !vm.reading) { Text("Read details") }
             ReadStatus(vm)
+                if (d == null) Text("Logs", onClick = { vm.showLogs = !vm.showLogs })
             Button({ vm.section = 1 }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = MaterialTheme.shapes.small) { Text("Open device manager") }
         }

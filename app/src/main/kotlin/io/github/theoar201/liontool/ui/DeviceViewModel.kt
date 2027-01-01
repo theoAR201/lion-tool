@@ -51,6 +51,7 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
     var busy by mutableStateOf(false); private set
     var cancellable by mutableStateOf(false); private set
 var loggerString by mutableStateOf(Logger.getLog())
+    var showLogs by mutableStateOf(false)
     var pending by mutableStateOf<Pending?>(null)
     val history = mutableStateListOf<String>()
     val uris = mutableStateMapOf<String, Uri>()
