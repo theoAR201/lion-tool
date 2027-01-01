@@ -85,12 +85,14 @@ class UsbBackend(private val context: Context) {
         try {
             withTimeout(timeoutMs) {
                 suspendCancellableCoroutine { cont ->
+                    val lock = Any()
+                    var done = false
                     lateinit var receiver: BroadcastReceiver
                     fun arrive() {
                         val d = find() ?: return
-                        val token = cont.tryResume(d.deviceName) ?: return
+                        synchronized(lock) { if (done) return else done = true }
                         runCatching { context.unregisterReceiver(receiver) }
-                        cont.completeResume(token)
+                        if (cont.isActive) cont.resume(d.deviceName)
                     }
                     receiver = object : BroadcastReceiver() {
                         override fun onReceive(c: Context, i: Intent) = arrive()
